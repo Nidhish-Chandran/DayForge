@@ -1,204 +1,149 @@
-
-# DayForge 🚀
+# DayForge
 
 ### Build Habits. Stay Focused. Make Every Day Count.
 
-DayForge is an offline-first personal productivity application built using **Flutter and Dart**. It combines habit tracking, daily task management, focus sessions, and productivity analytics into a single application.
+Offline-first personal productivity Android application built with **Flutter and Dart**, combining two strictly separate systems:
 
-Designed with privacy and consistency in mind, DayForge provides local data storage, database encryption, biometric authentication, and encrypted backups without requiring cloud accounts or external servers.
+1. **Recurring habits** (stored once, with individual per-date completion records).
+2. **One-time, date-specific tasks** (no automatic repetition).
 
-## ✨ Features
+No accounts, remote APIs, or cloud services are required.
 
-### 📅 Habit Management
-- Create and manage recurring habits.
-- Configure daily, weekday, weekend, and custom schedules.
-- Track completed, partially completed, skipped, and missed habits.
-- Monitor daily progress and habit streaks.
-- Maintain habit history and completion statistics.
-- Set individual habit reminders.
+## Features & Implemented Milestones
 
-### ✅ Daily Task Management
-- Create, edit, and organize daily tasks.
-- Set priorities, categories, and deadlines.
-- Add subtasks and estimated durations.
-- Track task completion status.
-- Reschedule tasks without duplication.
+### Habit Management (Schema v2)
+- Create, edit, archive, pause/resume (no backfill), and delete recurring habits (confirmation dialog, cascade policy).
+- Daily, weekday, weekend, and custom weekday schedules.
+- Track pending, completed, partial (with actual minutes), skipped, and missed occurrences.
+- Streak calculations from scheduled, non-paused dates only, plus calendar history.
+- Individual habit reminder scheduling.
 
-### 📊 Productivity Analytics
-- Daily, weekly, monthly, and custom date-range analytics.
-- Habit and task completion statistics.
-- Productivity trends and consistency tracking.
-- Time-based insights.
-- Monthly activity heatmaps.
-- Interactive charts and visualizations.
+### Daily Task Management (Schema v3)
+- One-time tasks with category, assigned date, optional deadline/time, priority (`Low`, `Medium`, `High`, `Urgent`), estimated duration, and subtasks checklist.
+- Status lifecycle (`Pending`, `In Progress`, `Completed`, `Cancelled`), reopen, and reschedule without duplication.
+- Home dashboard integration for pending, completed, overdue, and estimated workload.
 
-### ⏱️ Focus Timer
-- Pomodoro focus sessions.
-- Customizable focus and break durations.
-- Start, pause, resume, and reset functionality.
-- Link sessions to habits or tasks.
-- Persistent focus session history.
+### Productivity Analytics & Insights
+- Date-range presets (`Last 7 days`, `Last 30 days`, `This month`, `Last 3 months`, `This year`) and custom range.
+- Combined overview, deterministic `"Your Insights"`, 10 `fl_chart` visualizations (habits, tasks, focus timer), and a 12-month Activity Heatmap.
+- Strict separation of manually logged habit time vs. focus-timer time (no double-counting).
 
-### 🔔 Smart Notifications
-- Habit reminders.
-- Task deadline notifications.
-- Focus session notifications.
-- Customizable notification preferences.
-- Timezone-aware scheduling.
+### Focus Timer & Smart Notifications (Schema v4)
+- Pomodoro and custom focus/break durations reconstructed from wall-clock timestamps.
+- Link focus sessions to habits or tasks without auto-completing them; persistent history.
+- Timezone-aware local reminders (`flutter_local_notifications` v23 + `timezone`, `inexactAllowWhileIdle`) with idempotent reconciliation and Android permission status controls.
 
-### 🔐 Privacy & Security
-- Offline-first architecture.
-- Encrypted local database using SQLCipher.
-- PIN authentication with Argon2id hashing.
-- Biometric authentication.
-- Secure credential storage.
-- AES-256-GCM encrypted backups.
-- Backup restoration with integrity validation.
+### Security, App Lock & Encrypted Backup (Phase 6)
+- **Database schema version:** `4` (unchanged in Phase 6).
+- **SQLCipher Database Encryption:**
+  - Enabled natively via `sqlite3 3.9.3` Dart build hooks (`hooks.user_defines.sqlite3.source: sqlcipher` in `pubspec.yaml`), bundling `libsqlcipher.so` for Android (`arm64-v8a`, `armeabi-v7a`, `x86_64`) and Windows (`x64`, `arm64`).
+  - 256-bit random key stored in Android Keystore-backed `flutter_secure_storage`.
+  - Safe migration (`DatabaseMigrationService`) via `sqlcipher_export` to a temp file, verifying `PRAGMA integrity_check`, `PRAGMA foreign_key_check`, `user_version`, and exact row counts before swap.
+  - Runtime encryption status queried directly via `PRAGMA cipher_version`.
+- **Application PIN Lock (`PinService`):**
+  - 4–8 digit numeric PIN hashed with **Argon2id** (`19 MiB` memory, `2` iterations, `parallelism: 1`, unique 16-byte salt) and constant-time comparison.
+  - Persisted failed-attempt throttling (`5th: 30s`, `6th: 60s`, `7th: 120s`, `8th+: 300s`).
+  - `AppLockGate` unmounts protected UI while locked and auto-locks on background timeout (`Immediately`, `30s`, `1m`, `5m`, `15m`).
+  - Android `MainActivity.kt` sets `FLAG_SECURE` to protect app-switcher previews and block screenshots.
+  - No insecure PIN-reset bypass; forgotten PIN requires clearing app data and restoring from an encrypted backup.
+- **Biometric Unlock (`BiometricService`):**
+  - Requires PIN protection first; uses `local_auth` with `biometricOnly: true`, enrollment-change detection, and PIN fallback.
+- **Encrypted Manual Backup & Restore (`DayForgeBackupService`):**
+  - Versioned binary `.dfbk` format: `DFBK` magic + `uint32be` metadata length + JSON metadata (**AES-256-GCM AAD**) + ciphertext + 16-byte GCM tag.
+  - **Argon2id** KDF (unique 16-byte salt) + **AES-256-GCM** (unique 12-byte nonce).
+  - Never stores backup passwords; restore validates header, schema version, GCM tag, SQLite integrity, foreign keys, and keeps a safety copy until verified swap completes.
+- **Browser Preview Limitations:** `lib/main_web_preview.dart` uses in-memory storage and does not provide Android Keystore or SQLCipher encryption.
 
-## 🛠️ Tech Stack
+## Tech Stack
 
 | Category | Technologies |
 |---|---|
-| Frontend | Flutter, Dart |
+| Frontend | Flutter, Dart, Material 3 |
 | State Management | Riverpod |
-| Database | SQLite, Drift |
-| Database Encryption | SQLCipher |
-| Charts | fl_chart |
-| Notifications | flutter_local_notifications |
-| Authentication | local_auth |
-| Secure Storage | flutter_secure_storage |
+| Database | SQLite, Drift, SQLCipher (`sqlite3` build hooks) |
+| Charts | `fl_chart` |
+| Notifications | `flutter_local_notifications`, `timezone` |
+| Authentication | `local_auth` |
+| Secure Storage | `flutter_secure_storage` (Android Keystore) |
 | Cryptography | Argon2id, AES-256-GCM |
-| Code Generation | build_runner |
+| Code Generation | `build_runner` |
 
-## 🏗️ Architecture
-
-DayForge follows a layered architecture to maintain separation of concerns and simplify future development.
+## Architecture & Project Structure
 
 ```text
-Flutter UI
+Flutter UI (screens/ & widgets/)
     |
-Riverpod State Management
+Riverpod Providers (providers/)
     |
-Business Logic / Services
+Business Logic & Security Services (services/)
     |
-Repository Layer
+Repository Layer (repositories/)
     |
-Drift ORM
+Drift ORM (database/)
     |
-SQLite + SQLCipher
-    |
-Encrypted Local Storage
+SQLite + SQLCipher (encrypted on Android)
 ```
 
-## 🚀 Getting Started
+```text
+lib/
+├── database/
+├── models/
+├── navigation/
+├── providers/
+├── repositories/
+├── screens/
+├── services/
+├── theme/
+├── widgets/
+├── app.dart
+├── main.dart
+└── main_web_preview.dart
 
-### Prerequisites
-- Flutter SDK
-- Dart SDK
-- Android Studio
-- Android SDK
+android/
+test/
+web/
+pubspec.yaml
+```
 
-### Installation
-
-**1. Clone the repository**
+## Getting Started
 
 ```bash
 git clone https://github.com/Nidhish-Chandran/DayForge.git
 cd DayForge
-```
 
-**2. Install dependencies**
-
-```bash
 flutter pub get
-```
-
-**3. Generate required code**
-
-```bash
 dart run build_runner build --delete-conflicting-outputs
-```
+flutter analyze
+flutter test --reporter expanded
 
-**4. Run the application**
-
-```bash
+# Run on connected Android device or emulator
 flutter run
+
+# Build debug APK
+flutter build apk --debug
+
+# Optional browser preview (in-memory only, no encryption)
+flutter run -d web-server --web-port=8080 -t lib/main_web_preview.dart
 ```
 
-**5. Run tests**
+For release signing, copy `android/key.properties.example` to `android/key.properties` (gitignored) and provide your own keystore. Never commit real signing keys or passwords.
 
-```bash
-flutter test
-```
+## Development & Verification Status
 
-**6. Build APK**
+- [x] Phase 1: Application foundation
+- [x] Phase 2: Habit management
+- [x] Phase 3: Daily task management
+- [x] Phase 4: Insights & analytics
+- [x] Phase 5: Notifications & focus timer
+- [x] Phase 6: Security, app lock & encrypted backup
+- [x] Android emulator debug build & security audit (`Medium_Phone_API_37.0`)
+- [ ] Physical Android device testing (fingerprint hardware, Doze/OEM battery policies, reboot persistence)
+- [ ] Release signing & production APK
 
-```bash
-flutter build apk --release
-```
+## Author
 
-## 📂 Project Structure
-
-```text
-lib/
-├── core/
-├── data/
-│   ├── database/
-│   ├── models/
-│   └── repositories/
-├── features/
-│   ├── habits/
-│   ├── tasks/
-│   ├── insights/
-│   ├── focus/
-│   └── settings/
-├── services/
-├── providers/
-└── main.dart
-
-android/
-test/
-pubspec.yaml
-```
-
-## 📌 Development Status
-
-DayForge is currently under active development.
-
-- [x] Application foundation
-- [x] Habit management
-- [x] Daily task management
-- [x] Productivity analytics
-- [x] Focus timer
-- [x] Local notifications
-- [x] PIN and biometric authentication
-- [x] Encrypted database integration
-- [x] Encrypted backup and restore implementation
-- [ ] Complete Android emulator verification
-- [ ] Physical device testing
-- [ ] Production release
-
-**Note:** Android-specific security and runtime verification are still in progress.
-
-## 🔮 Future Enhancements
-
-- Advanced productivity insights.
-- Improved accessibility and performance.
-- Optional cross-device synchronization.
-- Additional personalization features.
-
-## 👨‍💻 Author
-
-**Nidhish Chandran**
-
-MCA Student | Software Developer
+**Nidhish Chandran** — MCA Student | Software Developer
 
 - GitHub: [Nidhish-Chandran](https://github.com/Nidhish-Chandran)
 - LinkedIn: [Nidhish Chandran](https://www.linkedin.com/in/nidhish-chandran/)
 - Portfolio: [Personal Portfolio](https://nidhish-chandran.github.io/Portfolio/)
-
----
-
-<p align="center">
-  **DayForge — Build better routines. Take control of your day.**
-</p>

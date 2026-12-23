@@ -1,0 +1,7 @@
+# Copy this file to `android/key.properties` (already gitignored) and fill in
+# your own production upload keystore details.
+# NEVER commit real passwords or keystore files to source control.
+storePassword=YOUR_STORE_PASSWORD
+keyPassword=YOUR_KEY_PASSWORD
+keyAlias=YOUR_KEY_ALIAS
+storeFile=path/to/your-release-keystore.jks
