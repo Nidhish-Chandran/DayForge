@@ -9,6 +9,24 @@ Offline-first personal productivity Android application built with **Flutter and
 
 No accounts, remote APIs, or cloud services are required.
 
+## Download DayForge APK
+
+> **Testing Build — Not a Production Release:** This build is a debug APK generated for Android testing from branch `feature/dayforge-ui-ux-redesign`. Do not treat it as a Play Store production release.
+
+- **Releases Page:** [Download from GitHub Releases](https://github.com/Nidhish-Chandran/DayForge/releases) *(attach `app-debug.apk` to the release if not yet published)*
+- **Current Build:** `v1.0.0+1` (Database Schema `v5`)
+- **Branch / Commit:** `feature/dayforge-ui-ux-redesign` (`0288238`)
+- **Build Artifact:** `app-debug.apk` (`218.05 MB`, unstripped debug build)
+- **SHA-256:** `32289149A4583EE99EDDA306FD4D397B9818BF38B0FD358D119590DDFD524EA3`
+
+### Android Installation Instructions
+
+1. Open the [DayForge Releases page](https://github.com/Nidhish-Chandran/DayForge/releases) on your Android device and download `app-debug.apk`.
+2. Tap the downloaded APK file to start installation.
+3. If prompted, allow your browser or file manager to **install apps from unknown sources** (Settings → Security / Install unknown apps).
+4. Complete the installation and launch **DayForge** (requires Android 7.0 / API 24+; on-device offline diary dictation requires Android 12 / API 31+ with an installed offline speech pack).
+5. Because this is a debug testing build, verify the SHA-256 checksum if sharing externally, and avoid relying on it for irreplaceable data without keeping an encrypted `.dfbk` backup.
+
 ## Features & Implemented Milestones
 
 ### Habit Management (Schema v2)
