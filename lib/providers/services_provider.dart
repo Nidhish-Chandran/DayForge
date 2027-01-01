@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../models/security_status.dart';
 import '../services/notification_service.dart';
+import 'diary_providers.dart';
 import 'security_provider.dart';
 
 export 'security_provider.dart'
@@ -24,6 +25,7 @@ final securityCapabilitiesProvider = Provider<List<SecurityCapabilityStatus>>((
   final encryption = encryptionAsync.value;
   final bioAvailability = ref.watch(biometricAvailabilityProvider).value;
   final backup = ref.watch(backupServiceProvider);
+  final speechAvailability = ref.watch(offlineSpeechAvailabilityProvider).value;
 
   final SecurityCapabilityState bioState;
   final String bioDescription;
@@ -48,8 +50,20 @@ final securityCapabilitiesProvider = Provider<List<SecurityCapabilityStatus>>((
     const SecurityCapabilityStatus(
       title: 'Offline local storage',
       description:
-          'All data stays on-device. No accounts, remote APIs, or cloud sync.',
+          'Habits, tasks, focus sessions, and diary entries stay on-device. '
+          'No accounts, remote APIs, or cloud sync.',
       state: SecurityCapabilityState.active,
+    ),
+    SecurityCapabilityStatus(
+      title: 'On-device voice dictation',
+      description: speechAvailability == null
+          ? 'Checking Android on-device offline speech engine...'
+          : speechAvailability.message,
+      state: speechAvailability == null
+          ? SecurityCapabilityState.ready
+          : speechAvailability.canUseVoiceInput
+          ? SecurityCapabilityState.active
+          : SecurityCapabilityState.unavailable,
     ),
     SecurityCapabilityStatus(
       title: 'Application PIN lock',

@@ -3,6 +3,7 @@ import 'package:drift/drift.dart';
 import 'connection/connection.dart';
 import 'tables/app_settings_table.dart';
 import 'tables/categories_table.dart';
+import 'tables/diary_entries_table.dart';
 import 'tables/focus_sessions_table.dart';
 import 'tables/habit_occurrences_table.dart';
 import 'tables/habit_pause_intervals_table.dart';
@@ -12,10 +13,10 @@ import 'tables/tasks_table.dart';
 
 part 'app_database.g.dart';
 
-/// Primary local SQLite database for DayForge.
+/// Primary local SQLCipher-encrypted SQLite database for DayForge.
 ///
-/// NOTE: Database-level encryption (e.g. SQLCipher) is NOT enabled yet in this
-/// build. See `lib/services/encryption_service.dart` and `README.md`.
+/// Native Android builds open this database through SQLCipher with a 256-bit
+/// key protected by Android Keystore-backed secure storage.
 @DriftDatabase(
   tables: [
     AppSettings,
@@ -26,6 +27,7 @@ part 'app_database.g.dart';
     Tasks,
     TaskSubtasks,
     FocusSessions,
+    DiaryEntries,
   ],
 )
 class AppDatabase extends _$AppDatabase {
@@ -33,7 +35,7 @@ class AppDatabase extends _$AppDatabase {
     : super(executor ?? openDatabaseConnection());
 
   @override
-  int get schemaVersion => 4;
+  int get schemaVersion => 5;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -63,6 +65,9 @@ class AppDatabase extends _$AppDatabase {
         await migrator.addColumn(habits, habits.reminderEnabled);
         await migrator.addColumn(tasks, tasks.reminderMinutesBefore);
         await migrator.createTable(focusSessions);
+      }
+      if (from < 5) {
+        await migrator.createTable(diaryEntries);
       }
       await _createIndexes();
     },
@@ -99,6 +104,14 @@ class AppDatabase extends _$AppDatabase {
     await customStatement(
       'CREATE INDEX IF NOT EXISTS idx_focus_sessions_task_id '
       'ON focus_sessions (linked_task_id)',
+    );
+    await customStatement(
+      'CREATE INDEX IF NOT EXISTS idx_diary_entries_created_at '
+      'ON diary_entries (created_at DESC)',
+    );
+    await customStatement(
+      'CREATE INDEX IF NOT EXISTS idx_diary_entries_updated_at '
+      'ON diary_entries (updated_at DESC)',
     );
   }
 }

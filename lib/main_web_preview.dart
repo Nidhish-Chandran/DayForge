@@ -7,6 +7,7 @@ import 'app.dart';
 import 'models/analytics_models.dart';
 import 'models/app_theme_mode.dart';
 import 'models/dashboard_summary.dart';
+import 'models/diary_models.dart';
 import 'models/focus_models.dart';
 import 'models/habit_analytics.dart';
 import 'models/habit_models.dart';
@@ -14,10 +15,12 @@ import 'models/notification_models.dart';
 import 'models/task_models.dart';
 import 'providers/analytics_provider.dart';
 import 'providers/database_provider.dart';
+import 'providers/diary_providers.dart';
 import 'providers/focus_providers.dart';
 import 'providers/notification_providers.dart';
 import 'providers/security_provider.dart';
 import 'repositories/analytics_repository.dart';
+import 'repositories/diary_repository.dart';
 import 'repositories/focus_repository.dart';
 import 'repositories/habit_repository.dart';
 import 'repositories/settings_repository.dart';
@@ -25,6 +28,7 @@ import 'repositories/task_repository.dart';
 import 'services/analytics_engine.dart';
 import 'services/backup_service.dart';
 import 'services/encryption_service.dart';
+import 'services/offline_speech_service.dart';
 import 'services/secure_storage_service.dart';
 
 /// Browser-only UI preview entrypoint.
@@ -40,6 +44,7 @@ void main() {
   final habitRepo = _InMemoryHabitRepository();
   final taskRepo = _InMemoryTaskRepository();
   final focusRepo = _InMemoryFocusRepository(habitRepo, taskRepo);
+  final diaryRepo = _InMemoryDiaryRepository();
   runApp(
     ProviderScope(
       overrides: [
@@ -47,6 +52,10 @@ void main() {
         habitRepositoryProvider.overrideWithValue(habitRepo),
         taskRepositoryProvider.overrideWithValue(taskRepo),
         focusRepositoryProvider.overrideWithValue(focusRepo),
+        diaryRepositoryProvider.overrideWithValue(diaryRepo),
+        offlineSpeechServiceProvider.overrideWithValue(
+          const UnsupportedOfflineSpeechService(),
+        ),
         analyticsRepositoryProvider.overrideWithValue(
           _InMemoryAnalyticsRepository(habitRepo, taskRepo, focusRepo),
         ),
@@ -1322,5 +1331,119 @@ class _InMemoryAnalyticsRepository implements AnalyticsRepository {
     };
 
     return controller.stream;
+  }
+}
+
+class _InMemoryDiaryRepository implements DiaryRepository {
+  int _nextId = 1;
+  final List<DiaryEntry> _entries = [];
+  final _changeController = StreamController<void>.broadcast();
+
+  List<DiaryEntry> _filtered(String query) {
+    final trimmed = query.trim().toLowerCase();
+    final items = trimmed.isEmpty
+        ? List<DiaryEntry>.from(_entries)
+        : _entries
+              .where(
+                (e) =>
+                    e.title.toLowerCase().contains(trimmed) ||
+                    e.content.toLowerCase().contains(trimmed),
+              )
+              .toList();
+    items.sort((a, b) => b.createdAt.compareTo(a.createdAt));
+    return items;
+  }
+
+  @override
+  Stream<List<DiaryEntry>> watchEntries({String query = ''}) {
+    final controller = StreamController<List<DiaryEntry>>();
+    void emit() {
+      if (!controller.isClosed) controller.add(_filtered(query));
+    }
+
+    final sub = _changeController.stream.listen((_) => emit());
+    emit();
+    controller.onCancel = sub.cancel;
+    return controller.stream;
+  }
+
+  @override
+  Stream<DiaryEntry?> watchEntryById(int id) {
+    final controller = StreamController<DiaryEntry?>();
+    void emit() {
+      if (controller.isClosed) return;
+      final match = _entries.where((e) => e.id == id);
+      controller.add(match.isEmpty ? null : match.first);
+    }
+
+    final sub = _changeController.stream.listen((_) => emit());
+    emit();
+    controller.onCancel = sub.cancel;
+    return controller.stream;
+  }
+
+  @override
+  Future<List<DiaryEntry>> getAllEntries() async => _filtered('');
+
+  @override
+  Future<int> createEntry(DiaryDraft draft, {DateTime? now}) async {
+    final content = draft.content.trimRight();
+    final explicitTitle = draft.title.trim();
+    if (explicitTitle.isEmpty && content.trim().isEmpty) {
+      throw ArgumentError('Write a few words or add a title before saving.');
+    }
+    final ts = now ?? DateTime.now();
+    final entry = DiaryEntry(
+      id: _nextId++,
+      title: DiaryTitleGenerator.deriveTitle(
+        title: explicitTitle,
+        content: content,
+      ),
+      content: content,
+      mood: draft.mood,
+      createdAt: ts,
+      updatedAt: ts,
+    );
+    _entries.add(entry);
+    _changeController.add(null);
+    return entry.id;
+  }
+
+  @override
+  Future<bool> updateEntry({
+    required int id,
+    required DiaryDraft draft,
+    DateTime? now,
+  }) async {
+    final idx = _entries.indexWhere((e) => e.id == id);
+    if (idx < 0) return false;
+    final content = draft.content.trimRight();
+    final explicitTitle = draft.title.trim();
+    if (explicitTitle.isEmpty && content.trim().isEmpty) {
+      throw ArgumentError('A diary entry cannot be completely empty.');
+    }
+    final existing = _entries[idx];
+    _entries[idx] = DiaryEntry(
+      id: existing.id,
+      title: DiaryTitleGenerator.deriveTitle(
+        title: explicitTitle,
+        content: content,
+      ),
+      content: content,
+      mood: draft.mood,
+      createdAt: existing.createdAt,
+      updatedAt: now ?? DateTime.now(),
+    );
+    _changeController.add(null);
+    return true;
+  }
+
+  @override
+  Future<bool> deleteEntry(int id) async {
+    final before = _entries.length;
+    _entries.removeWhere((e) => e.id == id);
+    final removed = _entries.length < before;
+    if (removed) _changeController.add(null);
+    return removed;
   }
 }

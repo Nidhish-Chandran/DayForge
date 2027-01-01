@@ -15,6 +15,7 @@ import '../widgets/app_pill.dart';
 import '../widgets/grouped_card.dart';
 import '../widgets/inline_banner.dart';
 import '../widgets/section_header.dart';
+import 'diary_home_screen.dart';
 import 'focus_timer_screen.dart';
 import 'habit_detail_screen.dart';
 import 'habit_form_screen.dart';
@@ -87,6 +88,17 @@ class HomeScreen extends ConsumerWidget {
           ],
         ),
         actions: [
+          IconButton(
+            tooltip: 'My Diary',
+            icon: const Icon(Icons.menu_book_outlined),
+            onPressed: () {
+              Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => const DiaryHomeScreen(),
+                ),
+              );
+            },
+          ),
           IconButton(
             tooltip: 'Settings',
             icon: const Icon(Icons.settings_outlined),
@@ -236,45 +248,82 @@ class HomeScreen extends ConsumerWidget {
               ),
             const SizedBox(height: AppSpacing.xl),
 
-            // 5. Calm, clear Focus Timer action
-            Card(
-              clipBehavior: Clip.antiAlias,
-              child: ListTile(
-                contentPadding: const EdgeInsets.symmetric(
-                  horizontal: AppSpacing.md,
-                  vertical: AppSpacing.xs,
-                ),
-                leading: Container(
-                  width: 40,
-                  height: 40,
-                  decoration: BoxDecoration(
-                    color: colorScheme.primaryContainer,
-                    borderRadius: AppRadii.control,
+            // 5. Calm, clear Focus Timer & My Diary actions
+            GroupedCard(
+              children: [
+                ListTile(
+                  contentPadding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.md,
+                    vertical: AppSpacing.xs,
                   ),
-                  child: Icon(
-                    Icons.timer_outlined,
-                    size: AppIconSizes.md,
-                    color: colorScheme.primary,
-                  ),
-                ),
-                title: Text('Focus Timer', style: textTheme.titleSmall),
-                subtitle: Text(
-                  'Start a Pomodoro or custom session linked to a habit or task.',
-                  style: textTheme.bodySmall,
-                ),
-                trailing: Icon(
-                  Icons.chevron_right_rounded,
-                  size: AppIconSizes.md,
-                  color: colorScheme.onSurfaceVariant,
-                ),
-                onTap: () {
-                  Navigator.of(context).push(
-                    MaterialPageRoute<void>(
-                      builder: (_) => const FocusTimerScreen(),
+                  leading: Container(
+                    width: 40,
+                    height: 40,
+                    decoration: BoxDecoration(
+                      color: colorScheme.primaryContainer,
+                      borderRadius: AppRadii.control,
                     ),
-                  );
-                },
-              ),
+                    child: Icon(
+                      Icons.timer_outlined,
+                      size: AppIconSizes.md,
+                      color: colorScheme.primary,
+                    ),
+                  ),
+                  title: Text('Focus Timer', style: textTheme.titleSmall),
+                  subtitle: Text(
+                    'Start a Pomodoro or custom session linked to a habit or task.',
+                    style: textTheme.bodySmall,
+                  ),
+                  trailing: Icon(
+                    Icons.chevron_right_rounded,
+                    size: AppIconSizes.md,
+                    color: colorScheme.onSurfaceVariant,
+                  ),
+                  onTap: () {
+                    Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => const FocusTimerScreen(),
+                      ),
+                    );
+                  },
+                ),
+                ListTile(
+                  contentPadding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.md,
+                    vertical: AppSpacing.xs,
+                  ),
+                  leading: Container(
+                    width: 40,
+                    height: 40,
+                    decoration: BoxDecoration(
+                      color: colorScheme.surfaceContainer,
+                      borderRadius: AppRadii.control,
+                    ),
+                    child: Icon(
+                      Icons.menu_book_outlined,
+                      size: AppIconSizes.md,
+                      color: colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                  title: Text('My Diary', style: textTheme.titleSmall),
+                  subtitle: Text(
+                    'Private offline journal with on-device voice dictation.',
+                    style: textTheme.bodySmall,
+                  ),
+                  trailing: Icon(
+                    Icons.chevron_right_rounded,
+                    size: AppIconSizes.md,
+                    color: colorScheme.onSurfaceVariant,
+                  ),
+                  onTap: () {
+                    Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => const DiaryHomeScreen(),
+                      ),
+                    );
+                  },
+                ),
+              ],
             ),
           ],
         ),

@@ -35,7 +35,7 @@ No accounts, remote APIs, or cloud services are required.
 - **Notification privacy:** Android's `flutter_local_notifications` persists scheduled alerts in plaintext inside `shared_prefs/scheduled_notifications.xml` so reminders survive reboot without unlocking SQLCipher. Enable **Hide sensitive content in alerts** in Settings → Notifications (enabled automatically when turning on PIN lock) to store and display generic reminder titles and bodies instead of habit or task names.
 
 ### Security, App Lock & Encrypted Backup (Phase 6)
-- **Database schema version:** `4` (unchanged in Phase 6).
+- **Database schema version:** `5` (upgraded from `4` with `diary_entries`).
 - **SQLCipher Database Encryption:**
   - Enabled natively via `sqlite3 3.9.3` Dart build hooks (`hooks.user_defines.sqlite3.source: sqlcipher` in `pubspec.yaml`), bundling `libsqlcipher.so` for Android (`arm64-v8a`, `armeabi-v7a`, `x86_64`) and Windows (`x64`, `arm64`).
   - 256-bit random key stored in Android Keystore-backed `flutter_secure_storage`.
@@ -54,6 +54,21 @@ No accounts, remote APIs, or cloud services are required.
   - **Argon2id** KDF (unique 16-byte salt) + **AES-256-GCM** (unique 12-byte nonce).
   - Never stores backup passwords; restore validates header, schema version, GCM tag, SQLite integrity, foreign keys, and keeps a safety copy until verified swap completes.
 - **Browser Preview Limitations:** `lib/main_web_preview.dart` uses in-memory storage and does not provide Android Keystore or SQLCipher encryption.
+
+### Personal Diary (Schema v5)
+- **Dedicated offline journal (`My Diary`):** Accessible from the Home dashboard AppBar and quick-action card inside the existing `AppLockGate` protection boundary.
+- **Text-based entries:** Create, view, edit (updates `updatedAt`), delete with confirmation, attach optional mood tags, and search locally across titles and contents (case-insensitive SQL `LIKE` with wildcard escaping).
+- **Local automatic titling:** When the title field is left blank, a deterministic local text helper derives a short title from the first meaningful words (no AI or remote APIs).
+- **Unsaved changes guard:** Prevents accidental loss of edits when navigating away; reading view omits unnecessary share/export shortcuts to prevent accidental leakage.
+- **Encrypted storage & backup:** All diary entries live inside the existing SQLCipher-encrypted database (`diary_entries` table with descending timestamp indexes), never in SharedPreferences or plaintext files, and are included automatically in `.dfbk` encrypted manual backups. Diary titles, bodies, transcripts, and search queries are never logged.
+- **Strictly offline voice-to-text dictation (Android):**
+  - Uses a native Kotlin bridge (`OfflineSpeechBridge.kt`) backed exclusively by Android’s **`SpeechRecognizer.createOnDeviceSpeechRecognizer`** (Android 12 / API 31+).
+  - **Never falls back to network/cloud transcription:** If on-device recognition is unavailable or no offline language model is installed, voice dictation is disabled with an honest explanation and manual typing remains available.
+  - Audio is never recorded to disk or uploaded; live transcripts can be reviewed and edited before saving.
+- **Android device limitations for offline voice dictation:**
+  - Requires **Android 12 (API 31) or newer** and an installed on-device recognition service (for example, Android System Intelligence / Google Speech Services with an offline language pack downloaded for your locale).
+  - Older Android versions (API 24–30), minimal OEM ROMs, emulators without offline speech packs, or unsupported locales will report offline dictation as unavailable.
+  - Microphone permission (`RECORD_AUDIO`) is requested only when the user taps Dictate, using bounded auto-lock suspension so the OS permission prompt does not lock the app prematurely.
 
 ## Tech Stack
 
@@ -139,7 +154,8 @@ For production release builds, copy `android/key.properties.example` to `android
 - [x] Phase 6: Security, app lock & encrypted backup
 - [x] Android emulator debug build & security audit (`Medium_Phone_API_37.0`)
 - [x] Android pre-release hardening (privacy-safe alerts, bounded SAF auto-lock suspension, UI status consistency, strict release signing guard)
-- [ ] Physical Android device testing (fingerprint hardware, Doze/OEM battery policies, reboot persistence)
+- [x] Secure offline Personal Diary (schema v5, encrypted storage, local search, strictly on-device Android speech bridge)
+- [ ] Physical Android device testing (fingerprint hardware, on-device offline speech packs, Doze/OEM battery policies, reboot persistence)
 - [ ] Release signing & production APK
 
 ## Author
