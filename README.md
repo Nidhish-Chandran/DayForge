@@ -13,7 +13,8 @@ No accounts, remote APIs, or cloud services are required.
 
 > **Testing Build — Not a Production Release:** This build is a debug APK generated for Android testing from branch `feature/dayforge-ui-ux-redesign`. Do not treat it as a Play Store production release.
 
-- **Releases Page:** [Download from GitHub Releases](https://github.com/Nidhish-Chandran/DayForge/releases) *(attach `app-debug.apk` to the release if not yet published)*
+- **Direct APK Download:** [Download `app-debug.apk` (218.05 MB)](https://github.com/Nidhish-Chandran/DayForge/releases/download/v1.0.0-ui-redesign-test/app-debug.apk)
+- **Release Notes:** [DayForge `v1.0.0-ui-redesign-test` (Pre-release)](https://github.com/Nidhish-Chandran/DayForge/releases/tag/v1.0.0-ui-redesign-test)
 - **Current Build:** `v1.0.0+1` (Database Schema `v5`)
 - **Branch / Commit:** `feature/dayforge-ui-ux-redesign` (`0288238`)
 - **Build Artifact:** `app-debug.apk` (`218.05 MB`, unstripped debug build)
@@ -21,7 +22,7 @@ No accounts, remote APIs, or cloud services are required.
 
 ### Android Installation Instructions
 
-1. Open the [DayForge Releases page](https://github.com/Nidhish-Chandran/DayForge/releases) on your Android device and download `app-debug.apk`.
+1. Tap [Download `app-debug.apk`](https://github.com/Nidhish-Chandran/DayForge/releases/download/v1.0.0-ui-redesign-test/app-debug.apk) on your Android device (or visit the [release page](https://github.com/Nidhish-Chandran/DayForge/releases/tag/v1.0.0-ui-redesign-test)).
 2. Tap the downloaded APK file to start installation.
 3. If prompted, allow your browser or file manager to **install apps from unknown sources** (Settings → Security / Install unknown apps).
 4. Complete the installation and launch **DayForge** (requires Android 7.0 / API 24+; on-device offline diary dictation requires Android 12 / API 31+ with an installed offline speech pack).
