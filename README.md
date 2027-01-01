@@ -1,6 +1,6 @@
 # DayForge
 
-### Build Habits. Stay Focused. Make Every Day Count.
+### Your life, organized.
 
 Offline-first personal productivity Android application built with **Flutter and Dart**, combining two strictly separate systems:
 

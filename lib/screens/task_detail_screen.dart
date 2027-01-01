@@ -6,6 +6,7 @@ import '../models/task_models.dart';
 import '../providers/dashboard_provider.dart';
 import '../providers/task_providers.dart';
 import '../theme/app_theme.dart';
+import '../widgets/animated_linear_bar.dart';
 import '../widgets/grouped_card.dart';
 import '../widgets/inline_banner.dart';
 import '../widgets/section_header.dart';
@@ -261,17 +262,12 @@ class _TaskDetailScreenState extends ConsumerState<TaskDetailScreen> {
                 ),
                 if (task.subtasks.isNotEmpty) ...[
                   const SizedBox(height: AppSpacing.xs),
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(AppRadii.pill),
-                    child: LinearProgressIndicator(
-                      value: task.completedSubtaskCount / task.subtasks.length,
-                      minHeight: 5,
-                      valueColor: AlwaysStoppedAnimation<Color>(
-                        task.completedSubtaskCount == task.subtasks.length
-                            ? semantic.success
-                            : Theme.of(context).colorScheme.primary,
-                      ),
-                    ),
+                  AnimatedLinearBar(
+                    value: task.completedSubtaskCount / task.subtasks.length,
+                    height: 5,
+                    color: task.completedSubtaskCount == task.subtasks.length
+                        ? semantic.success
+                        : Theme.of(context).colorScheme.primary,
                   ),
                 ],
                 const SizedBox(height: AppSpacing.sm),

@@ -11,6 +11,7 @@ import '../widgets/grouped_card.dart';
 import '../widgets/section_header.dart';
 import '../widgets/security_settings_section.dart';
 import '../widgets/status_badge.dart';
+import 'diary_home_screen.dart';
 import 'focus_timer_screen.dart';
 
 /// Redesigned Settings screen with logical grouping, progressive disclosure for
@@ -281,41 +282,75 @@ class SettingsScreen extends ConsumerWidget {
             ),
             const SizedBox(height: AppSpacing.xl),
 
-            // 3. Focus timer shortcut
-            const SectionHeader(title: 'Focus'),
+            // 3. Focus & Journal shortcuts
+            const SectionHeader(title: 'Focus & Journal'),
             const SizedBox(height: AppSpacing.xs),
-            Card(
-              clipBehavior: Clip.antiAlias,
-              child: ListTile(
-                leading: Container(
-                  width: 38,
-                  height: 38,
-                  decoration: BoxDecoration(
-                    color: colorScheme.primaryContainer,
-                    borderRadius: AppRadii.control,
+            GroupedCard(
+              children: [
+                ListTile(
+                  leading: Container(
+                    width: 38,
+                    height: 38,
+                    decoration: BoxDecoration(
+                      color: colorScheme.primaryContainer,
+                      borderRadius: AppRadii.control,
+                    ),
+                    child: Icon(
+                      Icons.timer_outlined,
+                      size: AppIconSizes.md,
+                      color: colorScheme.primary,
+                    ),
                   ),
-                  child: Icon(
-                    Icons.timer_outlined,
-                    size: AppIconSizes.md,
-                    color: colorScheme.primary,
+                  title: Text(
+                    'Focus timer preferences',
+                    style: textTheme.titleSmall,
+                  ),
+                  subtitle: Text(
+                    'Configure Pomodoro cycles, breaks, and custom durations.',
+                    style: textTheme.bodySmall,
+                  ),
+                  trailing: Icon(
+                    Icons.chevron_right_rounded,
+                    size: AppIconSizes.sm,
+                    color: colorScheme.onSurfaceVariant,
+                  ),
+                  onTap: () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => const FocusTimerScreen(),
+                    ),
                   ),
                 ),
-                title: Text('Focus timer preferences', style: textTheme.titleSmall),
-                subtitle: Text(
-                  'Configure Pomodoro cycles, breaks, and custom durations.',
-                  style: textTheme.bodySmall,
-                ),
-                trailing: Icon(
-                  Icons.chevron_right_rounded,
-                  size: AppIconSizes.sm,
-                  color: colorScheme.onSurfaceVariant,
-                ),
-                onTap: () => Navigator.of(context).push(
-                  MaterialPageRoute<void>(
-                    builder: (_) => const FocusTimerScreen(),
+                ListTile(
+                  leading: Container(
+                    width: 38,
+                    height: 38,
+                    decoration: BoxDecoration(
+                      color: colorScheme.surfaceContainer,
+                      borderRadius: AppRadii.control,
+                    ),
+                    child: Icon(
+                      Icons.menu_book_outlined,
+                      size: AppIconSizes.md,
+                      color: colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                  title: Text('My Diary', style: textTheme.titleSmall),
+                  subtitle: Text(
+                    'Private offline journal with calendar & on-device voice input.',
+                    style: textTheme.bodySmall,
+                  ),
+                  trailing: Icon(
+                    Icons.chevron_right_rounded,
+                    size: AppIconSizes.sm,
+                    color: colorScheme.onSurfaceVariant,
+                  ),
+                  onTap: () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => const DiaryHomeScreen(),
+                    ),
                   ),
                 ),
-              ),
+              ],
             ),
             const SizedBox(height: AppSpacing.xl),
 
@@ -389,7 +424,7 @@ class SettingsScreen extends ConsumerWidget {
                         children: [
                           Text('DayForge', style: textTheme.titleMedium),
                           Text(
-                            'Build your day. Forge your future.',
+                            'Your life, organized.',
                             style: textTheme.labelMedium?.copyWith(
                               color: colorScheme.primary,
                             ),

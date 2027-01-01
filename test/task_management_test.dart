@@ -414,10 +414,15 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('View all tasks'), findsOneWidget);
     expect(find.textContaining('1 pending'), findsWidgets);
     expect(find.textContaining('1 overdue'), findsWidgets);
     expect(find.textContaining('50m'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.text('View all tasks'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(find.text('View all tasks'), findsOneWidget);
 
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump(const Duration(milliseconds: 100));

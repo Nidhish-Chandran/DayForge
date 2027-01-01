@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../models/dashboard_summary.dart';
 import '../models/habit_models.dart';
 import '../theme/app_theme.dart';
+import 'animated_linear_bar.dart';
 import 'app_pill.dart';
 
 /// Habit row / card displaying title, schedule/target metadata, calm neutral
@@ -212,14 +213,10 @@ class HabitCard extends StatelessWidget {
               const SizedBox(height: AppSpacing.xs),
               Padding(
                 padding: const EdgeInsets.only(left: 42),
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(AppRadii.pill),
-                  child: LinearProgressIndicator(
-                    value: entry.progress,
-                    minHeight: 5,
-                    backgroundColor: colorScheme.surfaceContainerHighest,
-                    valueColor: AlwaysStoppedAnimation<Color>(statusFg),
-                  ),
+                child: AnimatedLinearBar(
+                  value: entry.progress,
+                  height: 5,
+                  color: statusFg,
                 ),
               ),
             ],

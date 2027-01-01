@@ -7,7 +7,9 @@ import '../providers/analytics_provider.dart';
 import '../providers/dashboard_provider.dart';
 import '../providers/habit_providers.dart';
 import '../theme/app_theme.dart';
+import '../widgets/animated_linear_bar.dart';
 import '../widgets/app_pill.dart';
+import '../widgets/dayforge_encouragement.dart';
 import '../widgets/empty_state_view.dart';
 import '../widgets/grouped_card.dart';
 import '../widgets/habit_card.dart';
@@ -326,19 +328,23 @@ class _HabitsProgressCard extends StatelessWidget {
             ),
             if (hasScheduled) ...[
               const SizedBox(height: AppSpacing.sm),
-              ClipRRect(
-                borderRadius: BorderRadius.circular(AppRadii.pill),
-                child: LinearProgressIndicator(
-                  value: ratio,
-                  minHeight: 6,
-                  valueColor: AlwaysStoppedAnimation<Color>(
-                    allDone ? semantic.success : colorScheme.primary,
-                  ),
-                ),
+              AnimatedLinearBar(
+                value: ratio,
+                height: 6,
+                color: allDone ? semantic.success : colorScheme.primary,
               ),
             ],
             const SizedBox(height: AppSpacing.xs),
             Text(summaryParts.join(' • '), style: textTheme.bodySmall),
+            const SizedBox(height: 2),
+            Text(
+              DayForgeEncouragement.habitDayTone(
+                completed: overview.completedToday,
+                scheduled: overview.scheduledToday,
+                partial: overview.partialToday,
+              ),
+              style: textTheme.labelSmall,
+            ),
           ],
         ),
       ),

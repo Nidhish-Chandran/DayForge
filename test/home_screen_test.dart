@@ -61,6 +61,9 @@ void main() {
           scrollable: find.byType(Scrollable).first,
         );
         expect(find.text('Focus Timer'), findsOneWidget);
+        expect(find.text('My Diary'), findsOneWidget);
+        expect(find.text('Goals'), findsOneWidget);
+        expect(find.text('Coming soon'), findsOneWidget);
         // No misleading 0% when nothing is scheduled.
         expect(find.text('0%'), findsNothing);
         expect(tester.takeException(), isNull);
