@@ -657,5 +657,62 @@ void main() {
         await _disposeDb(tester, db);
       },
     );
+
+    testWidgets(
+      'DiaryHomeScreen calendar sheet filters entries by selected date',
+      (tester) async {
+        final db = AppDatabase(NativeDatabase.memory());
+        final repo = DiaryRepository(db);
+        await repo.createEntry(
+          const DiaryDraft(title: 'Day One Note', content: 'First day thought'),
+          now: DateTime(2027, 1, 1, 9, 0),
+        );
+        await repo.createEntry(
+          const DiaryDraft(title: 'Day Two Note', content: 'Second day thought'),
+          now: DateTime(2027, 1, 2, 10, 0),
+        );
+
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              appDatabaseProvider.overrideWithValue(db),
+              currentDateProvider.overrideWithValue(today),
+              secureStorageServiceProvider.overrideWithValue(
+                InMemorySecureKeyValueStore(),
+              ),
+              offlineSpeechServiceProvider.overrideWithValue(
+                _FakeOfflineSpeechService(
+                  availability: const OfflineSpeechAvailability(
+                    status: OfflineSpeechStatus.unsupportedPlatform,
+                    message: 'Unavailable',
+                  ),
+                ),
+              ),
+            ],
+            child: MaterialApp(
+              theme: AppTheme.light(),
+              darkTheme: AppTheme.dark(),
+              themeMode: ThemeMode.dark,
+              home: const DiaryHomeScreen(),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text('Day One Note'), findsOneWidget);
+        expect(find.text('Day Two Note'), findsOneWidget);
+
+        await tester.tap(find.byTooltip('Calendar navigation'));
+        await tester.pumpAndSettle();
+        expect(find.text('Jump to date'), findsOneWidget);
+
+        await tester.tap(find.text('1').last);
+        await tester.pumpAndSettle();
+        expect(find.text('Day One Note'), findsOneWidget);
+        expect(find.text('Day Two Note'), findsNothing);
+
+        await _disposeDb(tester, db);
+      },
+    );
   });
 }

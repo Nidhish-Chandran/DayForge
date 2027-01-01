@@ -3,18 +3,25 @@ import 'package:material_ui/material_ui.dart';
 
 import '../models/app_destination.dart';
 import '../models/dashboard_summary.dart';
+import '../models/focus_models.dart';
 import '../models/habit_models.dart';
 import '../models/task_models.dart';
 import '../providers/analytics_provider.dart';
 import '../providers/dashboard_provider.dart';
+import '../providers/diary_providers.dart';
+import '../providers/focus_providers.dart';
 import '../providers/habit_providers.dart';
 import '../providers/navigation_provider.dart';
 import '../providers/task_providers.dart';
 import '../theme/app_theme.dart';
+import '../widgets/animated_linear_bar.dart';
+import '../widgets/animated_progress_ring.dart';
 import '../widgets/app_pill.dart';
+import '../widgets/dayforge_encouragement.dart';
 import '../widgets/grouped_card.dart';
 import '../widgets/inline_banner.dart';
 import '../widgets/section_header.dart';
+import 'diary_editor_screen.dart';
 import 'diary_home_screen.dart';
 import 'focus_timer_screen.dart';
 import 'habit_detail_screen.dart';
@@ -42,6 +49,9 @@ class HomeScreen extends ConsumerWidget {
     final taskOverviewAsync = ref.watch(taskOverviewProvider);
     final todayHabitsAsync = ref.watch(todayScheduledHabitsProvider);
     final taskBoardAsync = ref.watch(homeTaskBoardProvider);
+    final recentSessions =
+        ref.watch(recentFocusSessionsProvider).value ?? const [];
+    final diaryEntries = ref.watch(diaryEntriesProvider).value ?? const [];
     final bestCurrentStreak =
         ref.watch(insightsSnapshotProvider).value?.habitSummary.bestCurrentStreak ??
         0;
@@ -51,10 +61,33 @@ class HomeScreen extends ConsumerWidget {
     final todayHabits = todayHabitsAsync.value ?? const <ScheduledHabitEntry>[];
     final taskBoard = taskBoardAsync.value;
 
+    final focusTodaySessions = recentSessions.where(
+      (s) =>
+          s.sessionType == FocusSessionType.focus &&
+          s.status == FocusSessionStatus.completed &&
+          DateFormatting.isSameDay(s.startTimestamp, today),
+    );
+    final focusTodayMinutes = focusTodaySessions.fold<int>(
+      0,
+      (sum, s) => sum + (s.actualFocusedSeconds / 60).round(),
+    );
+    final focusTodayCount = focusTodaySessions.length;
+    final hasJournalToday = diaryEntries.any(
+      (e) => DateFormatting.isSameDay(e.createdAt, today),
+    );
+    final encouragement = DayForgeEncouragement.dailySummary(
+      completedItems:
+          habitOverview.completedToday + taskOverview.completedToday,
+      totalItems: habitOverview.scheduledToday + taskOverview.scheduledToday,
+      hasFocusToday: focusTodayCount > 0,
+      hasJournalToday: hasJournalToday,
+    );
+
     final relevantTasks = _selectRelevantTasks(taskBoard, today);
     final totalRelevantTasks = relevantTasks.length;
 
     final colorScheme = Theme.of(context).colorScheme;
+    final semantic = context.semanticColors;
     final textTheme = Theme.of(context).textTheme;
     final greeting = _greetingForHour(DateTime.now().hour);
 
@@ -62,8 +95,16 @@ class HomeScreen extends ConsumerWidget {
         ref.read(navigationProvider.notifier).select(AppDestination.habits);
     void openTasksTab() =>
         ref.read(navigationProvider.notifier).select(AppDestination.tasks);
+    void openInsightsTab() =>
+        ref.read(navigationProvider.notifier).select(AppDestination.insights);
     void openSettingsTab() =>
         ref.read(navigationProvider.notifier).select(AppDestination.settings);
+    void openDiary() => Navigator.of(context).push(
+      MaterialPageRoute<void>(builder: (_) => const DiaryHomeScreen()),
+    );
+    void openFocus() => Navigator.of(context).push(
+      MaterialPageRoute<void>(builder: (_) => const FocusTimerScreen()),
+    );
 
     return Scaffold(
       appBar: AppBar(
@@ -111,24 +152,71 @@ class HomeScreen extends ConsumerWidget {
         child: ListView(
           padding: AppSpacing.pagePadding,
           children: [
-            // 1. Friendly time-aware greeting & date
+            // 1. Friendly time-aware greeting, date & calm encouragement
             Text(greeting, style: textTheme.headlineSmall),
             const SizedBox(height: AppSpacing.xxs),
             Text(
               DateFormatting.formatHeaderDate(today),
               style: textTheme.bodySmall,
             ),
+            const SizedBox(height: AppSpacing.xxs),
+            Text(
+              encouragement,
+              style: textTheme.bodyMedium?.copyWith(
+                color: colorScheme.onSurfaceVariant,
+              ),
+            ),
             const SizedBox(height: AppSpacing.lg),
 
-            // 2. Unified daily progress card (habits & tasks stay separate)
+            // 2. Unified daily progress card (animated ring + separate systems)
             const SectionHeader(title: 'Today at a glance'),
             const SizedBox(height: AppSpacing.xs),
             _DailyProgressCard(
               habitOverview: habitOverview,
               taskOverview: taskOverview,
+              focusTodayMinutes: focusTodayMinutes,
               bestCurrentStreak: bestCurrentStreak,
               onHabitsTap: openHabitsTab,
               onTasksTap: openTasksTab,
+            ),
+            const SizedBox(height: AppSpacing.lg),
+
+            // Quick module navigation strip (Today, Journal, Focus, Insights, You)
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                children: [
+                  _ModuleQuickChip(
+                    icon: Icons.wb_sunny_outlined,
+                    label: 'Today',
+                    onTap: openHabitsTab,
+                  ),
+                  const SizedBox(width: AppSpacing.xs),
+                  _ModuleQuickChip(
+                    icon: Icons.menu_book_outlined,
+                    label: 'Journal',
+                    onTap: openDiary,
+                  ),
+                  const SizedBox(width: AppSpacing.xs),
+                  _ModuleQuickChip(
+                    icon: Icons.timer_outlined,
+                    label: 'Focus',
+                    onTap: openFocus,
+                  ),
+                  const SizedBox(width: AppSpacing.xs),
+                  _ModuleQuickChip(
+                    icon: Icons.bar_chart_rounded,
+                    label: 'Insights',
+                    onTap: openInsightsTab,
+                  ),
+                  const SizedBox(width: AppSpacing.xs),
+                  _ModuleQuickChip(
+                    icon: Icons.person_outline_rounded,
+                    label: 'You',
+                    onTap: openSettingsTab,
+                  ),
+                ],
+              ),
             ),
             const SizedBox(height: AppSpacing.xl),
 
@@ -248,7 +336,7 @@ class HomeScreen extends ConsumerWidget {
               ),
             const SizedBox(height: AppSpacing.xl),
 
-            // 5. Calm, clear Focus Timer & My Diary actions
+            // 5. Calm, clear Focus Summary, Journal Reminder & Goals preview
             GroupedCard(
               children: [
                 ListTile(
@@ -271,7 +359,9 @@ class HomeScreen extends ConsumerWidget {
                   ),
                   title: Text('Focus Timer', style: textTheme.titleSmall),
                   subtitle: Text(
-                    'Start a Pomodoro or custom session linked to a habit or task.',
+                    focusTodayCount > 0
+                        ? '${DateFormatting.formatMinutesCompact(focusTodayMinutes)} focused across $focusTodayCount ${focusTodayCount == 1 ? 'session' : 'sessions'} today.'
+                        : 'Start a Pomodoro or custom session linked to a habit or task.',
                     style: textTheme.bodySmall,
                   ),
                   trailing: Icon(
@@ -279,13 +369,54 @@ class HomeScreen extends ConsumerWidget {
                     size: AppIconSizes.md,
                     color: colorScheme.onSurfaceVariant,
                   ),
-                  onTap: () {
-                    Navigator.of(context).push(
-                      MaterialPageRoute<void>(
-                        builder: (_) => const FocusTimerScreen(),
-                      ),
-                    );
-                  },
+                  onTap: openFocus,
+                ),
+                ListTile(
+                  contentPadding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.md,
+                    vertical: AppSpacing.xs,
+                  ),
+                  leading: Container(
+                    width: 40,
+                    height: 40,
+                    decoration: BoxDecoration(
+                      color: hasJournalToday
+                          ? semantic.successContainer
+                          : colorScheme.surfaceContainer,
+                      borderRadius: AppRadii.control,
+                    ),
+                    child: Icon(
+                      hasJournalToday
+                          ? Icons.check_circle_outline_rounded
+                          : Icons.menu_book_outlined,
+                      size: AppIconSizes.md,
+                      color: hasJournalToday
+                          ? semantic.success
+                          : colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                  title: Text('My Diary', style: textTheme.titleSmall),
+                  subtitle: Text(
+                    DayForgeEncouragement.journalPrompt(
+                      wroteToday: hasJournalToday,
+                    ),
+                    style: textTheme.bodySmall,
+                  ),
+                  trailing: hasJournalToday
+                      ? Icon(
+                          Icons.chevron_right_rounded,
+                          size: AppIconSizes.md,
+                          color: colorScheme.onSurfaceVariant,
+                        )
+                      : TextButton(
+                          onPressed: () => Navigator.of(context).push(
+                            MaterialPageRoute<void>(
+                              builder: (_) => const DiaryEditorScreen(),
+                            ),
+                          ),
+                          child: const Text('Write'),
+                        ),
+                  onTap: openDiary,
                 ),
                 ListTile(
                   contentPadding: const EdgeInsets.symmetric(
@@ -300,28 +431,22 @@ class HomeScreen extends ConsumerWidget {
                       borderRadius: AppRadii.control,
                     ),
                     child: Icon(
-                      Icons.menu_book_outlined,
+                      Icons.flag_outlined,
                       size: AppIconSizes.md,
                       color: colorScheme.onSurfaceVariant,
                     ),
                   ),
-                  title: Text('My Diary', style: textTheme.titleSmall),
+                  title: Row(
+                    children: [
+                      Text('Goals', style: textTheme.titleSmall),
+                      const SizedBox(width: AppSpacing.xs),
+                      AppPill.neutral(context: context, label: 'Coming soon'),
+                    ],
+                  ),
                   subtitle: Text(
-                    'Private offline journal with on-device voice dictation.',
+                    'Long-term milestones and personal goals will arrive in a future update.',
                     style: textTheme.bodySmall,
                   ),
-                  trailing: Icon(
-                    Icons.chevron_right_rounded,
-                    size: AppIconSizes.md,
-                    color: colorScheme.onSurfaceVariant,
-                  ),
-                  onTap: () {
-                    Navigator.of(context).push(
-                      MaterialPageRoute<void>(
-                        builder: (_) => const DiaryHomeScreen(),
-                      ),
-                    );
-                  },
                 ),
               ],
             ),
@@ -356,6 +481,7 @@ class _DailyProgressCard extends StatelessWidget {
   const _DailyProgressCard({
     required this.habitOverview,
     required this.taskOverview,
+    required this.focusTodayMinutes,
     required this.bestCurrentStreak,
     required this.onHabitsTap,
     required this.onTasksTap,
@@ -363,6 +489,7 @@ class _DailyProgressCard extends StatelessWidget {
 
   final HabitOverview habitOverview;
   final TaskOverview taskOverview;
+  final int focusTodayMinutes;
   final int bestCurrentStreak;
   final VoidCallback onHabitsTap;
   final VoidCallback onTasksTap;
@@ -371,6 +498,15 @@ class _DailyProgressCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final semantic = context.semanticColors;
     final colorScheme = Theme.of(context).colorScheme;
+    final textTheme = Theme.of(context).textTheme;
+
+    final totalScheduled =
+        habitOverview.scheduledToday + taskOverview.scheduledToday;
+    final totalDone =
+        habitOverview.completedToday + taskOverview.completedToday;
+    final overallRatio = totalScheduled > 0
+        ? (totalDone / totalScheduled).clamp(0.0, 1.0)
+        : 0.0;
 
     final habitRatio = habitOverview.scheduledToday > 0
         ? (habitOverview.completedToday / habitOverview.scheduledToday)
@@ -407,6 +543,46 @@ class _DailyProgressCard extends StatelessWidget {
       clipBehavior: Clip.antiAlias,
       child: Column(
         children: [
+          if (totalScheduled > 0) ...[
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
+                AppSpacing.md,
+                AppSpacing.md,
+                AppSpacing.md,
+                AppSpacing.xs,
+              ),
+              child: Row(
+                children: [
+                  AnimatedProgressRing(
+                    value: overallRatio,
+                    size: 62,
+                    strokeWidth: 6,
+                    color: overallRatio >= 1.0
+                        ? semantic.success
+                        : colorScheme.primary,
+                    centerLabel: '${(overallRatio * 100).round()}%',
+                    semanticsLabel: 'Overall daily completion',
+                  ),
+                  const SizedBox(width: AppSpacing.md),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text('Daily completion', style: textTheme.titleSmall),
+                        const SizedBox(height: 2),
+                        Text(
+                          '$totalDone of $totalScheduled items done'
+                          '${focusTodayMinutes > 0 ? ' • ${DateFormatting.formatMinutesCompact(focusTodayMinutes)} focused' : ''}',
+                          style: textTheme.bodySmall,
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const Divider(),
+          ],
           _ProgressRow(
             icon: Icons.repeat_rounded,
             label: 'Habits',
@@ -522,18 +698,64 @@ class _ProgressRow extends StatelessWidget {
             ),
             const SizedBox(height: AppSpacing.xs),
             if (showBar) ...[
-              ClipRRect(
-                borderRadius: BorderRadius.circular(AppRadii.pill),
-                child: LinearProgressIndicator(
-                  value: progress,
-                  minHeight: 6,
-                  valueColor: AlwaysStoppedAnimation<Color>(barColor),
-                ),
+              AnimatedLinearBar(
+                value: progress,
+                height: 6,
+                color: barColor,
               ),
               const SizedBox(height: AppSpacing.xs),
             ],
             Text(subtitle, style: textTheme.bodySmall),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+class _ModuleQuickChip extends StatelessWidget {
+  const _ModuleQuickChip({
+    required this.icon,
+    required this.label,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final textTheme = Theme.of(context).textTheme;
+    return Material(
+      color: scheme.surface,
+      shape: RoundedRectangleBorder(
+        borderRadius: AppRadii.control,
+        side: BorderSide(color: context.semanticColors.borderSubtle),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.sm,
+            vertical: AppSpacing.xs,
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(icon, size: AppIconSizes.xs, color: scheme.primary),
+              const SizedBox(width: AppSpacing.xxs),
+              Text(
+                label,
+                style: textTheme.labelMedium?.copyWith(
+                  color: scheme.onSurface,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );

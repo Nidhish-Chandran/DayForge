@@ -8,9 +8,9 @@ export 'app_tokens.dart';
 
 /// Material 3 theme builders for DayForge (light & dark).
 ///
-/// Brand direction: **Build your day. Forge your future.**
+/// Brand direction: **Your life, organized.**
 /// Warm amber/orange accents are reserved for primary actions and meaningful
-/// emphasis over calm navy/charcoal (dark) and warm off-white (light) surfaces.
+/// emphasis over calm charcoal/navy (dark) and warm off-white (light) surfaces.
 abstract final class AppTheme {
   static ThemeData light() {
     const scheme = ColorScheme(
@@ -412,6 +412,12 @@ abstract final class AppTheme {
           horizontal: AppSpacing.md,
           vertical: AppSpacing.xxs,
         ),
+      ),
+      pageTransitionsTheme: const PageTransitionsTheme(
+        builders: {
+          TargetPlatform.android: FadeUpwardsPageTransitionsBuilder(),
+          TargetPlatform.iOS: FadeUpwardsPageTransitionsBuilder(),
+        },
       ),
       progressIndicatorTheme: ProgressIndicatorThemeData(
         color: colorScheme.primary,

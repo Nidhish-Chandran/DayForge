@@ -159,12 +159,23 @@ class _FocusTimerScreenState extends ConsumerState<FocusTimerScreen>
                     SizedBox(
                       width: 248,
                       height: 248,
-                      child: CircularProgressIndicator(
-                        value: timerState.progress,
-                        strokeWidth: 10,
-                        strokeCap: StrokeCap.round,
-                        backgroundColor: scheme.surfaceContainerHigh,
-                        valueColor: AlwaysStoppedAnimation<Color>(ringColor),
+                      child: TweenAnimationBuilder<double>(
+                        tween: Tween<double>(
+                          begin: timerState.progress,
+                          end: timerState.progress,
+                        ),
+                        duration: (MediaQuery.maybeOf(context)?.disableAnimations ?? false)
+                            ? Duration.zero
+                            : AppMotion.standard,
+                        curve: Curves.easeOutCubic,
+                        builder: (context, value, _) =>
+                            CircularProgressIndicator(
+                          value: value,
+                          strokeWidth: 10,
+                          strokeCap: StrokeCap.round,
+                          backgroundColor: scheme.surfaceContainerHigh,
+                          valueColor: AlwaysStoppedAnimation<Color>(ringColor),
+                        ),
                       ),
                     ),
                     Column(

@@ -10,6 +10,7 @@ import '../providers/navigation_provider.dart';
 import '../providers/security_provider.dart';
 import '../theme/app_theme.dart';
 import '../widgets/app_pill.dart';
+import '../widgets/diary_calendar_sheet.dart';
 import '../widgets/empty_state_view.dart';
 import '../widgets/grouped_card.dart';
 import '../widgets/inline_banner.dart';
@@ -28,11 +29,27 @@ class DiaryHomeScreen extends ConsumerStatefulWidget {
 
 class _DiaryHomeScreenState extends ConsumerState<DiaryHomeScreen> {
   final _searchController = TextEditingController();
+  DateTime? _selectedCalendarDate;
 
   @override
   void dispose() {
     _searchController.dispose();
     super.dispose();
+  }
+
+  Future<void> _openCalendarPicker(
+    List<DiaryEntry> entries,
+    DateTime today,
+  ) async {
+    final picked = await showDiaryCalendarSheet(
+      context: context,
+      allEntries: entries,
+      today: today,
+      selectedDate: _selectedCalendarDate,
+    );
+    if (picked != null && mounted) {
+      setState(() => _selectedCalendarDate = DateFormatting.dateOnly(picked));
+    }
   }
 
   void _openEditor() {
@@ -71,6 +88,18 @@ class _DiaryHomeScreenState extends ConsumerState<DiaryHomeScreen> {
       appBar: AppBar(
         title: const Text('My Diary'),
         actions: [
+          IconButton(
+            tooltip: 'Calendar navigation',
+            icon: Icon(
+              _selectedCalendarDate != null
+                  ? Icons.calendar_month_rounded
+                  : Icons.calendar_today_outlined,
+            ),
+            onPressed: () => _openCalendarPicker(
+              entriesAsync.value ?? const <DiaryEntry>[],
+              today,
+            ),
+          ),
           if (isEncrypted)
             Padding(
               padding: const EdgeInsets.only(right: AppSpacing.sm),
@@ -153,7 +182,40 @@ class _DiaryHomeScreenState extends ConsumerState<DiaryHomeScreen> {
                 tone: InlineBannerTone.error,
               ),
               data: (entries) {
-                if (entries.isEmpty) {
+                final filteredEntries = _selectedCalendarDate == null
+                    ? entries
+                    : entries
+                          .where(
+                            (e) => DateFormatting.isSameDay(
+                              e.createdAt,
+                              _selectedCalendarDate!,
+                            ),
+                          )
+                          .toList();
+
+                if (filteredEntries.isEmpty) {
+                  if (_selectedCalendarDate != null) {
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        _ActiveDateFilterChip(
+                          date: _selectedCalendarDate!,
+                          onClear: () =>
+                              setState(() => _selectedCalendarDate = null),
+                        ),
+                        const SizedBox(height: AppSpacing.sm),
+                        EmptyStateView(
+                          icon: Icons.calendar_today_outlined,
+                          title: 'No entries on this date',
+                          description:
+                              'Pick another date on the calendar or capture a '
+                              'new reflection anytime.',
+                          actionLabel: 'Write entry',
+                          onAction: _openEditor,
+                        ),
+                      ],
+                    );
+                  }
                   if (query.trim().isNotEmpty) {
                     return EmptyStateView(
                       icon: Icons.search_off_rounded,
@@ -174,10 +236,18 @@ class _DiaryHomeScreenState extends ConsumerState<DiaryHomeScreen> {
                   );
                 }
 
-                final grouped = _groupByDate(entries, today);
+                final grouped = _groupByDate(filteredEntries, today);
                 return Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
+                    if (_selectedCalendarDate != null) ...[
+                      _ActiveDateFilterChip(
+                        date: _selectedCalendarDate!,
+                        onClear: () =>
+                            setState(() => _selectedCalendarDate = null),
+                      ),
+                      const SizedBox(height: AppSpacing.sm),
+                    ],
                     for (var i = 0; i < grouped.length; i++) ...[
                       SectionHeader(title: grouped[i].label),
                       const SizedBox(height: AppSpacing.xs),
@@ -228,6 +298,26 @@ class _DiaryHomeScreenState extends ConsumerState<DiaryHomeScreen> {
       }
     }
     return groups;
+  }
+}
+
+class _ActiveDateFilterChip extends StatelessWidget {
+  const _ActiveDateFilterChip({
+    required this.date,
+    required this.onClear,
+  });
+
+  final DateTime date;
+  final VoidCallback onClear;
+
+  @override
+  Widget build(BuildContext context) {
+    return InputChip(
+      avatar: const Icon(Icons.calendar_today_rounded, size: 15),
+      label: Text(DateFormatting.formatShortDate(date)),
+      onDeleted: onClear,
+      deleteButtonTooltipMessage: 'Show all dates',
+    );
   }
 }
 
