@@ -7,6 +7,7 @@ import '../models/analytics_models.dart';
 import '../models/dashboard_summary.dart';
 import '../models/focus_models.dart';
 import '../models/task_models.dart';
+import '../theme/app_theme.dart';
 
 /// Shared card wrapper for every chart on the Insights screen.
 class ChartCard extends StatelessWidget {
@@ -30,17 +31,17 @@ class ChartCard extends StatelessWidget {
     final textTheme = Theme.of(context).textTheme;
     return Card(
       child: Padding(
-        padding: const EdgeInsets.all(14),
+        padding: AppSpacing.cardPadding,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(title, style: textTheme.titleSmall),
             const SizedBox(height: 2),
             Text(subtitle, style: textTheme.bodySmall),
-            const SizedBox(height: 14),
+            const SizedBox(height: AppSpacing.sm),
             SizedBox(height: height, width: double.infinity, child: child),
             if (legend != null) ...[
-              const SizedBox(height: 10),
+              const SizedBox(height: AppSpacing.xs),
               legend!,
             ],
           ],
@@ -431,12 +432,13 @@ class HabitStatusPieChart extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final semantic = context.semanticColors;
     final entries = <(String, int, Color)>[
-      ('Completed', summary.completed, scheme.primary),
-      ('Partial', summary.partial, scheme.tertiary),
+      ('Completed', summary.completed, semantic.success),
+      ('Partial', summary.partial, semantic.warning),
       ('Skipped', summary.skipped, scheme.onSurfaceVariant),
-      ('Missed', summary.missed, scheme.error),
-      ('Pending', summary.pending, scheme.outline),
+      ('Missed', summary.missed, semantic.error),
+      ('Pending', summary.pending, semantic.border),
     ].where((e) => e.$2 > 0).toList();
 
     return ChartCard(
@@ -585,6 +587,7 @@ class TaskComparisonBarChart extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final semantic = context.semanticColors;
     final openAssigned = summary.pendingInPeriod + summary.inProgressInPeriod;
     final maxVal = math.max(
       summary.completedAmongAssigned,
@@ -592,8 +595,8 @@ class TaskComparisonBarChart extends StatelessWidget {
     );
 
     final bars = <(String, int, Color)>[
-      ('Completed', summary.completedAmongAssigned, scheme.primary),
-      ('Open', openAssigned, scheme.tertiary),
+      ('Completed', summary.completedAmongAssigned, semantic.success),
+      ('Open', openAssigned, semantic.warning),
       ('Cancelled', summary.cancelledInPeriod, scheme.onSurfaceVariant),
     ];
 
@@ -686,9 +689,10 @@ class TaskPriorityPieChart extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final semantic = context.semanticColors;
     final entries = <(String, int, Color)>[
-      ('Urgent', priorityCounts[TaskPriority.urgent] ?? 0, scheme.error),
-      ('High', priorityCounts[TaskPriority.high] ?? 0, scheme.tertiary),
+      ('Urgent', priorityCounts[TaskPriority.urgent] ?? 0, semantic.error),
+      ('High', priorityCounts[TaskPriority.high] ?? 0, semantic.warning),
       ('Medium', priorityCounts[TaskPriority.medium] ?? 0, scheme.primary),
       ('Low', priorityCounts[TaskPriority.low] ?? 0, scheme.onSurfaceVariant),
     ].where((e) => e.$2 > 0).toList();

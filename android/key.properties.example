@@ -1,5 +1,10 @@
 # Copy this file to `android/key.properties` (already gitignored) and fill in
 # your own production upload keystore details.
+#
+# Production release builds REQUIRE all four keys below and an existing
+# keystore file. Gradle will fail explicitly rather than fall back to debug
+# signing. Debug builds continue to work without this file.
+#
 # NEVER commit real passwords or keystore files to source control.
 storePassword=YOUR_STORE_PASSWORD
 keyPassword=YOUR_KEY_PASSWORD

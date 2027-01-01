@@ -17,6 +17,8 @@ class SettingsRepository {
       'default_task_reminder_minutes';
   static const String focusCompletionNotifKey =
       'focus_completion_notification_enabled';
+  static const String hideNotificationContentKey =
+      'notifications_hide_sensitive_content';
   static const String focusMinutesKey = 'focus_duration_minutes';
   static const String shortBreakMinutesKey = 'short_break_minutes';
   static const String longBreakMinutesKey = 'long_break_minutes';
@@ -68,6 +70,7 @@ class SettingsRepository {
           int.tryParse(map[defaultTaskReminderMinutesKey] ?? '') ?? 30,
       focusCompletionNotificationEnabled:
           map[focusCompletionNotifKey] != 'false',
+      hideSensitiveContent: map[hideNotificationContentKey] == 'true',
     );
   }
 
@@ -94,6 +97,10 @@ class SettingsRepository {
       await _put(
         focusCompletionNotifKey,
         '${preferences.focusCompletionNotificationEnabled}',
+      );
+      await _put(
+        hideNotificationContentKey,
+        '${preferences.hideSensitiveContent}',
       );
     });
   }

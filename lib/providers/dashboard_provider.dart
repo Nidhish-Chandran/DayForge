@@ -22,3 +22,13 @@ final taskOverviewProvider = StreamProvider<TaskOverview>((ref) {
   final date = ref.watch(currentDateProvider);
   return ref.watch(taskRepositoryProvider).watchOverviewForDate(date);
 });
+
+/// Live board slice for today's date (always unfiltered) reused by Home.
+final homeTaskBoardProvider = StreamProvider<TaskBoardData>((ref) {
+  final date = ref.watch(currentDateProvider);
+  return ref.watch(taskRepositoryProvider).watchBoard(
+    selectedDate: date,
+    today: date,
+    filter: TaskFilter.all,
+  );
+});

@@ -1,22 +1,24 @@
 import 'package:material_ui/material_ui.dart';
 
-/// Compact Material 3 summary card used on the Home dashboard.
+import '../theme/app_theme.dart';
+
+/// Compact metric card with tabular numerals used for dashboards and details.
 class SummaryMetricCard extends StatelessWidget {
   const SummaryMetricCard({
     super.key,
-    required this.icon,
-    required this.title,
-    required this.primaryValue,
-    required this.subtitle,
-    this.caption,
+    required this.label,
+    required this.value,
+    this.subtitle,
+    this.accent,
+    this.icon,
     this.onTap,
   });
 
-  final IconData icon;
-  final String title;
-  final String primaryValue;
-  final String subtitle;
-  final String? caption;
+  final String label;
+  final String value;
+  final String? subtitle;
+  final Color? accent;
+  final IconData? icon;
   final VoidCallback? onTap;
 
   @override
@@ -29,52 +31,48 @@ class SummaryMetricCard extends StatelessWidget {
       child: InkWell(
         onTap: onTap,
         child: Padding(
-          padding: const EdgeInsets.all(14),
+          padding: const EdgeInsets.all(AppSpacing.sm),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisAlignment: MainAxisAlignment.center,
             children: [
               Row(
                 children: [
-                  Container(
-                    padding: const EdgeInsets.all(6),
-                    decoration: BoxDecoration(
-                      color: colorScheme.primaryContainer,
-                      borderRadius: BorderRadius.circular(8),
+                  if (icon != null) ...[
+                    Icon(
+                      icon,
+                      size: AppIconSizes.xs,
+                      color: accent ?? colorScheme.onSurfaceVariant,
                     ),
-                    child: Icon(icon, size: 16, color: colorScheme.primary),
-                  ),
-                  const SizedBox(width: 8),
+                    const SizedBox(width: AppSpacing.xxs),
+                  ],
                   Expanded(
                     child: Text(
-                      title,
-                      style: textTheme.labelLarge?.copyWith(
-                        fontWeight: FontWeight.w600,
-                      ),
+                      label,
+                      style: textTheme.labelSmall,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                     ),
                   ),
-                  if (onTap != null)
-                    Icon(
-                      Icons.chevron_right_rounded,
-                      size: 18,
-                      color: colorScheme.onSurfaceVariant,
-                    ),
                 ],
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: AppSpacing.xxs),
               Text(
-                primaryValue,
-                style: textTheme.headlineSmall,
+                value,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: textTheme.titleLarge?.copyWith(
+                  color: accent ?? colorScheme.onSurface,
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                ),
               ),
-              const SizedBox(height: 2),
-              Text(subtitle, style: textTheme.bodySmall),
-              if (caption != null) ...[
-                const SizedBox(height: 8),
+              if (subtitle != null) ...[
+                const SizedBox(height: 2),
                 Text(
-                  caption!,
-                  style: textTheme.labelSmall?.copyWith(
-                    color: colorScheme.primary,
-                    fontWeight: FontWeight.w500,
-                  ),
+                  subtitle!,
+                  style: textTheme.bodySmall,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                 ),
               ],
             ],

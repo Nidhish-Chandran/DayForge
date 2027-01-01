@@ -6,6 +6,7 @@ class NotificationPreferences {
     this.taskRemindersEnabled = true,
     this.defaultTaskReminderMinutes = 30,
     this.focusCompletionNotificationEnabled = true,
+    this.hideSensitiveContent = false,
   });
 
   final bool masterEnabled;
@@ -16,6 +17,11 @@ class NotificationPreferences {
   final int defaultTaskReminderMinutes;
   final bool focusCompletionNotificationEnabled;
 
+  /// When `true`, scheduled alerts use generic titles and bodies so habit and
+  /// task names are not written to Android's plaintext
+  /// `scheduled_notifications.xml` cache or displayed on lock screens.
+  final bool hideSensitiveContent;
+
   static const defaults = NotificationPreferences();
 
   NotificationPreferences copyWith({
@@ -24,6 +30,7 @@ class NotificationPreferences {
     bool? taskRemindersEnabled,
     int? defaultTaskReminderMinutes,
     bool? focusCompletionNotificationEnabled,
+    bool? hideSensitiveContent,
   }) {
     return NotificationPreferences(
       masterEnabled: masterEnabled ?? this.masterEnabled,
@@ -35,6 +42,7 @@ class NotificationPreferences {
       focusCompletionNotificationEnabled:
           focusCompletionNotificationEnabled ??
           this.focusCompletionNotificationEnabled,
+      hideSensitiveContent: hideSensitiveContent ?? this.hideSensitiveContent,
     );
   }
 }

@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../models/security_status.dart';
+import '../theme/app_theme.dart';
 
 /// Subtle pill badge used for truthful feature and security states.
 class StatusBadge extends StatelessWidget {
@@ -11,27 +12,36 @@ class StatusBadge extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
-    final (background, foreground) = switch (state) {
+    final semantic = context.semanticColors;
+    final (background, foreground, border) = switch (state) {
       SecurityCapabilityState.active => (
-        colorScheme.primaryContainer,
-        colorScheme.onPrimaryContainer,
+        semantic.successContainer,
+        semantic.success,
+        semantic.success.withValues(alpha: 0.25),
       ),
       SecurityCapabilityState.ready => (
         colorScheme.surfaceContainerHigh,
         colorScheme.onSurface,
+        semantic.borderSubtle,
+      ),
+      SecurityCapabilityState.unavailable => (
+        colorScheme.surfaceContainer,
+        colorScheme.onSurfaceVariant,
+        semantic.borderSubtle,
       ),
       SecurityCapabilityState.planned => (
         colorScheme.surfaceContainer,
         colorScheme.onSurfaceVariant,
+        semantic.borderSubtle,
       ),
     };
 
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xs, vertical: 3),
       decoration: BoxDecoration(
         color: background,
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: colorScheme.outlineVariant),
+        borderRadius: AppRadii.badge,
+        border: Border.all(color: border),
       ),
       child: Text(
         state.label,

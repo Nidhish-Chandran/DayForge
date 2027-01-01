@@ -2,6 +2,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../providers/security_provider.dart';
+import '../theme/app_theme.dart';
+import '../widgets/inline_banner.dart';
 
 /// Dedicated lock screen rendered exclusively when DayForge is locked.
 ///
@@ -88,47 +90,49 @@ class _LockScreenState extends ConsumerState<LockScreen> {
         body: SafeArea(
           child: Center(
             child: SingleChildScrollView(
-              padding: const EdgeInsets.all(24),
+              padding: const EdgeInsets.all(AppSpacing.lg),
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 360),
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Container(
-                      padding: const EdgeInsets.all(16),
-                      decoration: BoxDecoration(
-                        color: scheme.primaryContainer,
-                        shape: BoxShape.circle,
-                      ),
-                      child: Icon(
-                        Icons.lock_outline_rounded,
-                        size: 36,
-                        color: scheme.primary,
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(AppRadii.lg),
+                      child: Image.asset(
+                        'assets/branding/dayforge_icon.png',
+                        width: 68,
+                        height: 68,
+                        errorBuilder: (_, _, _) => Container(
+                          width: 68,
+                          height: 68,
+                          decoration: BoxDecoration(
+                            color: scheme.primaryContainer,
+                            shape: BoxShape.circle,
+                          ),
+                          child: Icon(
+                            Icons.lock_outline_rounded,
+                            size: AppIconSizes.hero,
+                            color: scheme.primary,
+                          ),
+                        ),
                       ),
                     ),
-                    const SizedBox(height: 16),
+                    const SizedBox(height: AppSpacing.md),
                     Text('DayForge Locked', style: textTheme.headlineSmall),
-                    const SizedBox(height: 6),
+                    const SizedBox(height: AppSpacing.xxs),
                     Text(
                       'Enter your PIN to access your habits, tasks, and insights.',
                       style: textTheme.bodySmall,
                       textAlign: TextAlign.center,
                     ),
                     if (lockState.biometricNotice != null) ...[
-                      const SizedBox(height: 12),
-                      Card(
-                        color: scheme.surfaceContainerHigh,
-                        child: Padding(
-                          padding: const EdgeInsets.all(10),
-                          child: Text(
-                            lockState.biometricNotice!,
-                            style: textTheme.bodySmall,
-                            textAlign: TextAlign.center,
-                          ),
-                        ),
+                      const SizedBox(height: AppSpacing.sm),
+                      InlineBanner(
+                        message: lockState.biometricNotice!,
+                        tone: InlineBannerTone.info,
                       ),
                     ],
-                    const SizedBox(height: 20),
+                    const SizedBox(height: AppSpacing.lg),
                     TextField(
                       controller: _pinController,
                       obscureText: true,
@@ -138,14 +142,18 @@ class _LockScreenState extends ConsumerState<LockScreen> {
                       maxLength: 8,
                       textAlign: TextAlign.center,
                       onSubmitted: (_) => _submitPin(),
+                      style: textTheme.titleLarge?.copyWith(
+                        letterSpacing: 6,
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                      ),
                       decoration: InputDecoration(
                         labelText: 'PIN',
                         errorText: _errorMessage,
-                        border: const OutlineInputBorder(),
                         counterText: '',
+                        prefixIcon: const Icon(Icons.lock_outline_rounded),
                       ),
                     ),
-                    const SizedBox(height: 16),
+                    const SizedBox(height: AppSpacing.md),
                     SizedBox(
                       width: double.infinity,
                       child: FilledButton(
@@ -154,14 +162,14 @@ class _LockScreenState extends ConsumerState<LockScreen> {
                       ),
                     ),
                     if (lockState.config.biometricsEnabled) ...[
-                      const SizedBox(height: 12),
+                      const SizedBox(height: AppSpacing.sm),
                       TextButton.icon(
                         onPressed: _busy ? null : _authenticateBiometrics,
                         icon: const Icon(Icons.fingerprint_rounded),
                         label: const Text('Unlock with biometrics'),
                       ),
                     ],
-                    const SizedBox(height: 20),
+                    const SizedBox(height: AppSpacing.lg),
                     Text(
                       'Forgot PIN? DayForge has no insecure reset bypass. '
                       'Clearing app data resets access; you can then restore '

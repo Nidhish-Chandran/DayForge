@@ -3,10 +3,11 @@ import 'package:material_ui/material_ui.dart';
 import '../models/dashboard_summary.dart';
 import '../models/habit_analytics.dart';
 import '../models/habit_models.dart';
+import '../theme/app_theme.dart';
 
 /// Compact month calendar displaying a habit's occurrence history using
-/// distinct styling for completed, partial, skipped, missed, paused, and
-/// pending days.
+/// DayForge semantic colors for completed, partial, skipped, missed, paused,
+/// and pending days.
 class HabitCalendarGrid extends StatefulWidget {
   const HabitCalendarGrid({
     super.key,
@@ -38,13 +39,15 @@ class _HabitCalendarGridState extends State<HabitCalendarGrid> {
 
   void _shiftMonth(int delta) {
     setState(() {
-      _visibleMonth = DateTime(_visibleMonth.year, _visibleMonth.month + delta, 1);
+      _visibleMonth =
+          DateTime(_visibleMonth.year, _visibleMonth.month + delta, 1);
     });
   }
 
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
+    final semantic = context.semanticColors;
     final textTheme = Theme.of(context).textTheme;
 
     final firstDay = DateTime(_visibleMonth.year, _visibleMonth.month, 1);
@@ -59,7 +62,7 @@ class _HabitCalendarGridState extends State<HabitCalendarGrid> {
 
     return Card(
       child: Padding(
-        padding: const EdgeInsets.all(14),
+        padding: AppSpacing.cardPadding,
         child: Column(
           children: [
             Row(
@@ -85,7 +88,7 @@ class _HabitCalendarGridState extends State<HabitCalendarGrid> {
                 ),
               ],
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: AppSpacing.xs),
             Row(
               children: [
                 for (final label in const ['M', 'T', 'W', 'T', 'F', 'S', 'S'])
@@ -93,8 +96,7 @@ class _HabitCalendarGridState extends State<HabitCalendarGrid> {
                     child: Center(
                       child: Text(
                         label,
-                        style: const TextStyle(
-                          fontSize: 11,
+                        style: textTheme.labelSmall?.copyWith(
                           fontWeight: FontWeight.w600,
                         ),
                       ),
@@ -102,7 +104,7 @@ class _HabitCalendarGridState extends State<HabitCalendarGrid> {
                   ),
               ],
             ),
-            const SizedBox(height: 6),
+            const SizedBox(height: AppSpacing.xxs),
             GridView.builder(
               shrinkWrap: true,
               physics: const NeverScrollableScrollPhysics(),
@@ -149,6 +151,7 @@ class _HabitCalendarGridState extends State<HabitCalendarGrid> {
 
                 final (bg, fg, border) = _resolveCellColors(
                   scheme: colorScheme,
+                  semantic: semantic,
                   record: record,
                   isPaused: isPaused && isWithinPeriod && matchesFreq,
                   isScheduled: isScheduled,
@@ -158,14 +161,14 @@ class _HabitCalendarGridState extends State<HabitCalendarGrid> {
 
                 return InkWell(
                   onTap: canTap ? () => widget.onDateTap!(cellDate) : null,
-                  borderRadius: BorderRadius.circular(8),
+                  borderRadius: AppRadii.badge,
                   child: Container(
                     decoration: BoxDecoration(
                       color: bg,
-                      borderRadius: BorderRadius.circular(8),
+                      borderRadius: AppRadii.badge,
                       border: Border.all(
                         color: border,
-                        width: isToday ? 1.6 : 1,
+                        width: isToday ? 1.8 : 1,
                       ),
                     ),
                     child: Center(
@@ -176,6 +179,7 @@ class _HabitCalendarGridState extends State<HabitCalendarGrid> {
                           fontWeight: isToday || record != null
                               ? FontWeight.w600
                               : FontWeight.w400,
+                          fontFeatures: const [FontFeature.tabularFigures()],
                         ),
                       ),
                     ),
@@ -183,23 +187,20 @@ class _HabitCalendarGridState extends State<HabitCalendarGrid> {
                 );
               },
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: AppSpacing.sm),
             Wrap(
-              spacing: 12,
-              runSpacing: 6,
+              spacing: AppSpacing.sm,
+              runSpacing: AppSpacing.xxs,
               alignment: WrapAlignment.center,
               children: [
-                _LegendDot(color: colorScheme.primary, label: 'Completed'),
-                _LegendDot(color: colorScheme.tertiary, label: 'Partial'),
+                _LegendDot(color: semantic.success, label: 'Completed'),
+                _LegendDot(color: semantic.warning, label: 'Partial'),
                 _LegendDot(
                   color: colorScheme.onSurfaceVariant,
                   label: 'Skipped',
                 ),
-                _LegendDot(color: colorScheme.error, label: 'Missed'),
-                _LegendDot(
-                  color: colorScheme.outline,
-                  label: 'Paused / Off',
-                ),
+                _LegendDot(color: semantic.error, label: 'Missed'),
+                _LegendDot(color: semantic.border, label: 'Paused / Off'),
               ],
             ),
           ],
@@ -210,6 +211,7 @@ class _HabitCalendarGridState extends State<HabitCalendarGrid> {
 
   (Color, Color, Color) _resolveCellColors({
     required ColorScheme scheme,
+    required DayForgeSemanticColors semantic,
     required HabitOccurrenceRecord? record,
     required bool isPaused,
     required bool isScheduled,
@@ -220,34 +222,34 @@ class _HabitCalendarGridState extends State<HabitCalendarGrid> {
       switch (record.status) {
         case HabitOccurrenceStatus.completed:
           return (
-            scheme.primary.withValues(alpha: 0.22),
-            scheme.primary,
-            isToday ? scheme.primary : scheme.primary.withValues(alpha: 0.45),
+            semantic.successContainer,
+            semantic.success,
+            isToday ? semantic.success : semantic.success.withValues(alpha: 0.4),
           );
         case HabitOccurrenceStatus.partial:
           return (
-            scheme.tertiary.withValues(alpha: 0.20),
-            scheme.tertiary,
-            isToday ? scheme.tertiary : scheme.tertiary.withValues(alpha: 0.45),
+            semantic.warningContainer,
+            semantic.warning,
+            isToday ? semantic.warning : semantic.warning.withValues(alpha: 0.4),
           );
         case HabitOccurrenceStatus.skipped:
           return (
             scheme.surfaceContainerHigh,
             scheme.onSurfaceVariant,
-            isToday ? scheme.primary : scheme.outline,
+            isToday ? scheme.primary : semantic.border,
           );
         case HabitOccurrenceStatus.missed:
           return (
-            scheme.error.withValues(alpha: 0.14),
-            scheme.error,
-            scheme.error.withValues(alpha: 0.4),
+            semantic.errorContainer,
+            semantic.error,
+            semantic.error.withValues(alpha: 0.4),
           );
         case HabitOccurrenceStatus.pending:
           if (isPast && !isPaused) {
             return (
-              scheme.error.withValues(alpha: 0.14),
-              scheme.error,
-              scheme.error.withValues(alpha: 0.4),
+              semantic.errorContainer,
+              semantic.error,
+              semantic.error.withValues(alpha: 0.4),
             );
           }
           break;
@@ -258,22 +260,22 @@ class _HabitCalendarGridState extends State<HabitCalendarGrid> {
       return (
         scheme.surfaceContainerLow,
         scheme.onSurfaceVariant.withValues(alpha: 0.55),
-        scheme.outlineVariant,
+        semantic.borderSubtle,
       );
     }
 
     if (isScheduled && isPast) {
       return (
-        scheme.error.withValues(alpha: 0.12),
-        scheme.error,
-        scheme.error.withValues(alpha: 0.35),
+        semantic.errorContainer,
+        semantic.error,
+        semantic.error.withValues(alpha: 0.35),
       );
     }
 
     if (isScheduled && isToday) {
       return (
-        scheme.primaryContainer.withValues(alpha: 0.45),
-        scheme.onSurface,
+        scheme.primaryContainer,
+        scheme.onPrimaryContainer,
         scheme.primary,
       );
     }
@@ -282,7 +284,7 @@ class _HabitCalendarGridState extends State<HabitCalendarGrid> {
       return (
         scheme.surfaceContainer,
         scheme.onSurface,
-        scheme.outlineVariant,
+        semantic.borderSubtle,
       );
     }
 
@@ -310,7 +312,7 @@ class _LegendDot extends StatelessWidget {
           height: 8,
           decoration: BoxDecoration(color: color, shape: BoxShape.circle),
         ),
-        const SizedBox(width: 4),
+        const SizedBox(width: AppSpacing.xxs),
         Text(label, style: Theme.of(context).textTheme.labelSmall),
       ],
     );

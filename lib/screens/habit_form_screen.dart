@@ -5,8 +5,13 @@ import '../models/dashboard_summary.dart';
 import '../models/habit_models.dart';
 import '../providers/dashboard_provider.dart';
 import '../providers/habit_providers.dart';
+import '../theme/app_theme.dart';
+import '../widgets/grouped_card.dart';
+import '../widgets/inline_banner.dart';
+import '../widgets/section_header.dart';
 
-/// Full-screen Add / Edit Habit form with input validation.
+/// Redesigned Add / Edit Habit form with grouped sections, token-based
+/// validation feedback, and lifecycle-safe category creation dialog.
 class HabitFormScreen extends ConsumerStatefulWidget {
   const HabitFormScreen({super.key, this.existing});
 
@@ -128,39 +133,10 @@ class _HabitFormScreenState extends ConsumerState<HabitFormScreen> {
   }
 
   Future<void> _addCategoryDialog() async {
-    final controller = TextEditingController();
     final name = await showDialog<String>(
       context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('New habit category'),
-        content: TextField(
-          controller: controller,
-          autofocus: true,
-          maxLength: 40,
-          decoration: const InputDecoration(
-            labelText: 'Category name',
-            hintText: 'e.g. Health, Focus, Learning',
-            border: OutlineInputBorder(),
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () {
-              final value = controller.text.trim();
-              if (value.isNotEmpty) {
-                Navigator.of(context).pop(value);
-              }
-            },
-            child: const Text('Add'),
-          ),
-        ],
-      ),
+      builder: (_) => const _NewHabitCategoryDialog(),
     );
-    controller.dispose();
     if (name == null || name.isEmpty) return;
 
     final created = await ref.read(habitControllerProvider).createCategory(name);
@@ -236,10 +212,9 @@ class _HabitFormScreenState extends ConsumerState<HabitFormScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final categoriesAsync = ref.watch(habitCategoriesProvider);
-    final categories = categoriesAsync.value ?? const <HabitCategoryItem>[];
+    final categories =
+        ref.watch(habitCategoriesProvider).value ?? const <HabitCategoryItem>[];
     final today = ref.watch(currentDateProvider);
-    final colorScheme = Theme.of(context).colorScheme;
     final textTheme = Theme.of(context).textTheme;
 
     if (!widget.isEditing &&
@@ -259,27 +234,22 @@ class _HabitFormScreenState extends ConsumerState<HabitFormScreen> {
         child: Form(
           key: _formKey,
           child: ListView(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.md,
+              AppSpacing.xs,
+              AppSpacing.md,
+              AppSpacing.xxl,
+            ),
             children: [
               if (_validationBanner != null) ...[
-                Container(
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    color: colorScheme.error.withValues(alpha: 0.14),
-                    borderRadius: BorderRadius.circular(10),
-                    border: Border.all(
-                      color: colorScheme.error.withValues(alpha: 0.4),
-                    ),
-                  ),
-                  child: Text(
-                    _validationBanner!,
-                    style: textTheme.bodySmall?.copyWith(
-                      color: colorScheme.error,
-                    ),
-                  ),
+                InlineBanner(
+                  message: _validationBanner!,
+                  tone: InlineBannerTone.error,
                 ),
-                const SizedBox(height: 14),
+                const SizedBox(height: AppSpacing.md),
               ],
+              const SectionHeader(title: 'Details'),
+              const SizedBox(height: AppSpacing.xs),
               TextFormField(
                 controller: _titleController,
                 maxLength: 120,
@@ -287,7 +257,6 @@ class _HabitFormScreenState extends ConsumerState<HabitFormScreen> {
                 decoration: const InputDecoration(
                   labelText: 'Habit name *',
                   hintText: 'e.g. Morning reading',
-                  border: OutlineInputBorder(),
                 ),
                 validator: (value) {
                   if (value == null || value.trim().isEmpty) {
@@ -296,33 +265,25 @@ class _HabitFormScreenState extends ConsumerState<HabitFormScreen> {
                   return null;
                 },
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: AppSpacing.sm),
               TextFormField(
                 controller: _descriptionController,
                 maxLines: 2,
                 decoration: const InputDecoration(
                   labelText: 'Description (optional)',
                   hintText: 'Add context or motivation',
-                  border: OutlineInputBorder(),
                 ),
               ),
-              const SizedBox(height: 20),
-              Row(
-                children: [
-                  Expanded(
-                    child: Text('Category', style: textTheme.titleSmall),
-                  ),
-                  TextButton.icon(
-                    onPressed: _addCategoryDialog,
-                    icon: const Icon(Icons.add_rounded, size: 16),
-                    label: const Text('New category'),
-                  ),
-                ],
+              const SizedBox(height: AppSpacing.lg),
+              SectionHeader(
+                title: 'Category',
+                trailingLabel: 'New category',
+                onTrailingTap: _addCategoryDialog,
               ),
-              const SizedBox(height: 6),
+              const SizedBox(height: AppSpacing.xs),
               Wrap(
-                spacing: 8,
-                runSpacing: 8,
+                spacing: AppSpacing.xs,
+                runSpacing: AppSpacing.xs,
                 children: [
                   ChoiceChip(
                     label: const Text('None'),
@@ -338,9 +299,9 @@ class _HabitFormScreenState extends ConsumerState<HabitFormScreen> {
                     ),
                 ],
               ),
-              const SizedBox(height: 20),
-              Text('Target duration (optional)', style: textTheme.titleSmall),
-              const SizedBox(height: 8),
+              const SizedBox(height: AppSpacing.lg),
+              const SectionHeader(title: 'Target duration (optional)'),
+              const SizedBox(height: AppSpacing.xs),
               Row(
                 children: [
                   Expanded(
@@ -350,7 +311,6 @@ class _HabitFormScreenState extends ConsumerState<HabitFormScreen> {
                       decoration: const InputDecoration(
                         labelText: 'Hours',
                         hintText: '0',
-                        border: OutlineInputBorder(),
                       ),
                       validator: (value) {
                         if (value == null || value.trim().isEmpty) return null;
@@ -362,7 +322,7 @@ class _HabitFormScreenState extends ConsumerState<HabitFormScreen> {
                       },
                     ),
                   ),
-                  const SizedBox(width: 12),
+                  const SizedBox(width: AppSpacing.sm),
                   Expanded(
                     child: TextFormField(
                       controller: _minutesController,
@@ -370,7 +330,6 @@ class _HabitFormScreenState extends ConsumerState<HabitFormScreen> {
                       decoration: const InputDecoration(
                         labelText: 'Minutes',
                         hintText: '30',
-                        border: OutlineInputBorder(),
                       ),
                       validator: (value) {
                         if (value == null || value.trim().isEmpty) return null;
@@ -384,12 +343,12 @@ class _HabitFormScreenState extends ConsumerState<HabitFormScreen> {
                   ),
                 ],
               ),
-              const SizedBox(height: 20),
-              Text('Frequency', style: textTheme.titleSmall),
-              const SizedBox(height: 8),
+              const SizedBox(height: AppSpacing.lg),
+              const SectionHeader(title: 'Frequency'),
+              const SizedBox(height: AppSpacing.xs),
               Wrap(
-                spacing: 8,
-                runSpacing: 8,
+                spacing: AppSpacing.xs,
+                runSpacing: AppSpacing.xs,
                 children: [
                   for (final type in HabitScheduleType.values)
                     ChoiceChip(
@@ -405,12 +364,12 @@ class _HabitFormScreenState extends ConsumerState<HabitFormScreen> {
                 ],
               ),
               if (_scheduleType == HabitScheduleType.custom) ...[
-                const SizedBox(height: 12),
+                const SizedBox(height: AppSpacing.sm),
                 Text('Select weekdays', style: textTheme.bodySmall),
-                const SizedBox(height: 6),
+                const SizedBox(height: AppSpacing.xxs),
                 Wrap(
-                  spacing: 6,
-                  runSpacing: 6,
+                  spacing: AppSpacing.xs,
+                  runSpacing: AppSpacing.xs,
                   children: [
                     for (var day = DateTime.monday; day <= DateTime.sunday; day++)
                       FilterChip(
@@ -430,83 +389,91 @@ class _HabitFormScreenState extends ConsumerState<HabitFormScreen> {
                   ],
                 ),
               ],
-              const SizedBox(height: 20),
-              Text('Schedule dates', style: textTheme.titleSmall),
-              const SizedBox(height: 8),
-              Card(
-                child: Column(
-                  children: [
-                    ListTile(
-                      leading: const Icon(Icons.play_arrow_rounded),
-                      title: const Text('Start date'),
-                      subtitle: Text(DateFormatting.formatShortDate(_startDate)),
-                      trailing: const Icon(Icons.calendar_today_rounded, size: 18),
-                      onTap: _pickStartDate,
+              const SizedBox(height: AppSpacing.lg),
+              const SectionHeader(title: 'Schedule dates'),
+              const SizedBox(height: AppSpacing.xs),
+              GroupedCard(
+                children: [
+                  ListTile(
+                    leading: const Icon(Icons.play_arrow_rounded),
+                    title: const Text('Start date'),
+                    subtitle: Text(DateFormatting.formatShortDate(_startDate)),
+                    trailing: const Icon(
+                      Icons.calendar_today_rounded,
+                      size: AppIconSizes.sm,
                     ),
-                    const Divider(),
-                    ListTile(
-                      leading: const Icon(Icons.flag_outlined),
-                      title: const Text('End date (optional)'),
-                      subtitle: Text(
-                        _endDate != null
-                            ? DateFormatting.formatShortDate(_endDate!)
-                            : 'No end date',
-                      ),
-                      trailing: _endDate != null
-                          ? IconButton(
-                              icon: const Icon(Icons.clear_rounded, size: 18),
-                              tooltip: 'Clear end date',
-                              onPressed: () => setState(() => _endDate = null),
-                            )
-                          : const Icon(Icons.calendar_today_rounded, size: 18),
-                      onTap: _pickEndDate,
+                    onTap: _pickStartDate,
+                  ),
+                  ListTile(
+                    leading: const Icon(Icons.flag_outlined),
+                    title: const Text('End date (optional)'),
+                    subtitle: Text(
+                      _endDate != null
+                          ? DateFormatting.formatShortDate(_endDate!)
+                          : 'No end date',
                     ),
-                  ],
-                ),
+                    trailing: _endDate != null
+                        ? IconButton(
+                            icon: const Icon(
+                              Icons.clear_rounded,
+                              size: AppIconSizes.sm,
+                            ),
+                            tooltip: 'Clear end date',
+                            onPressed: () => setState(() => _endDate = null),
+                          )
+                        : const Icon(
+                            Icons.calendar_today_rounded,
+                            size: AppIconSizes.sm,
+                          ),
+                    onTap: _pickEndDate,
+                  ),
+                ],
               ),
-              const SizedBox(height: 20),
-              Text('Reminder (optional)', style: textTheme.titleSmall),
-              const SizedBox(height: 8),
-              Card(
-                child: Column(
-                  children: [
-                    ListTile(
-                      leading: const Icon(Icons.notifications_none_rounded),
-                      title: Text(
-                        _reminderTime != null
-                            ? DateFormatting.formatTimeOfDay(
-                                _reminderTime!.hour,
-                                _reminderTime!.minute,
-                              )
-                            : 'No reminder set',
-                      ),
-                      subtitle: const Text(
-                        'Scheduled on active, non-paused habit days. Android '
-                        'may delay alerts due to battery optimization.',
-                      ),
-                      trailing: _reminderTime != null
-                          ? IconButton(
-                              icon: const Icon(Icons.clear_rounded, size: 18),
-                              tooltip: 'Clear reminder',
-                              onPressed: () =>
-                                  setState(() => _reminderTime = null),
+              const SizedBox(height: AppSpacing.lg),
+              const SectionHeader(title: 'Reminder (optional)'),
+              const SizedBox(height: AppSpacing.xs),
+              GroupedCard(
+                children: [
+                  ListTile(
+                    leading: const Icon(Icons.notifications_none_rounded),
+                    title: Text(
+                      _reminderTime != null
+                          ? DateFormatting.formatTimeOfDay(
+                              _reminderTime!.hour,
+                              _reminderTime!.minute,
                             )
-                          : const Icon(Icons.schedule_rounded, size: 18),
-                      onTap: _pickReminderTime,
+                          : 'No reminder set',
                     ),
-                    if (_reminderTime != null) ...[
-                      const Divider(),
-                      SwitchListTile(
-                        title: const Text('Enable reminder for this habit'),
-                        value: _reminderEnabled,
-                        onChanged: (value) =>
-                            setState(() => _reminderEnabled = value),
-                      ),
-                    ],
-                  ],
-                ),
+                    subtitle: const Text(
+                      'Scheduled on active, non-paused habit days. Android may '
+                      'delay alerts due to battery optimization.',
+                    ),
+                    trailing: _reminderTime != null
+                        ? IconButton(
+                            icon: const Icon(
+                              Icons.clear_rounded,
+                              size: AppIconSizes.sm,
+                            ),
+                            tooltip: 'Clear reminder',
+                            onPressed: () =>
+                                setState(() => _reminderTime = null),
+                          )
+                        : const Icon(
+                            Icons.schedule_rounded,
+                            size: AppIconSizes.sm,
+                          ),
+                    onTap: _pickReminderTime,
+                  ),
+                  if (_reminderTime != null)
+                    SwitchListTile(
+                      title: const Text('Enable reminder for this habit'),
+                      value: _reminderEnabled,
+                      onChanged: (value) =>
+                          setState(() => _reminderEnabled = value),
+                    ),
+                ],
               ),
-              const SizedBox(height: 24),
+              const SizedBox(height: AppSpacing.xl),
               FilledButton(
                 onPressed: _saving ? null : _save,
                 child: Text(
@@ -521,6 +488,55 @@ class _HabitFormScreenState extends ConsumerState<HabitFormScreen> {
           ),
         ),
       ),
+    );
+  }
+}
+
+class _NewHabitCategoryDialog extends StatefulWidget {
+  const _NewHabitCategoryDialog();
+
+  @override
+  State<_NewHabitCategoryDialog> createState() =>
+      _NewHabitCategoryDialogState();
+}
+
+class _NewHabitCategoryDialogState extends State<_NewHabitCategoryDialog> {
+  final _controller = TextEditingController();
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _submit() {
+    final value = _controller.text.trim();
+    if (value.isNotEmpty) {
+      Navigator.of(context).pop(value);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('New habit category'),
+      content: TextField(
+        controller: _controller,
+        autofocus: true,
+        maxLength: 40,
+        onSubmitted: (_) => _submit(),
+        decoration: const InputDecoration(
+          labelText: 'Category name',
+          hintText: 'e.g. Health, Focus, Learning',
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('Cancel'),
+        ),
+        FilledButton(onPressed: _submit, child: const Text('Add')),
+      ],
     );
   }
 }

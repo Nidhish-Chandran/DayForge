@@ -105,7 +105,16 @@ class AppLockState {
 
 /// Coordinates PIN lock, biometric unlock, auto-lock timeout, and backup/restore.
 class AppLockController extends Notifier<AppLockState> {
+  /// Upper bound for suspending auto-lock while an external Android SAF file
+  /// picker is open, preventing prolonged backgrounding from becoming a bypass.
+  static const Duration maxFilePickerSuspension = Duration(minutes: 2);
+
   DateTime? _backgroundedAt;
+  bool _isExternalFilePickerActive = false;
+  DateTime? _filePickerStartedAt;
+
+  /// True while an external backup/restore file picker operation is active.
+  bool get isExternalFilePickerActive => _isExternalFilePickerActive;
 
   @override
   AppLockState build() {
@@ -125,22 +134,29 @@ class AppLockController extends Notifier<AppLockState> {
     String? notice;
 
     if (biometricsEnabled) {
-      final availability = await biometrics.checkAvailability();
-      final savedSig = await store.readBiometricEnrollmentSignature();
-      if (!availability.isAvailable) {
+      try {
+        final availability = await biometrics.checkAvailability();
+        final savedSig = await store.readBiometricEnrollmentSignature();
+        if (!availability.isAvailable) {
+          biometricsEnabled = false;
+          await store.setBiometricsEnabled(enabled: false);
+          notice =
+              'Biometric unlock was disabled because biometrics are no longer '
+              'available or enrolled.';
+        } else if (savedSig != null &&
+            savedSig.isNotEmpty &&
+            savedSig != availability.enrollmentSignature) {
+          biometricsEnabled = false;
+          await store.setBiometricsEnabled(enabled: false);
+          notice =
+              'Biometric enrollment changed. Enter your PIN and re-enable '
+              'biometric unlock in Settings.';
+        }
+      } catch (_) {
+        // Fall back safely to PIN without hanging startup initialization.
         biometricsEnabled = false;
-        await store.setBiometricsEnabled(enabled: false);
         notice =
-            'Biometric unlock was disabled because biometrics are no longer '
-            'available or enrolled.';
-      } else if (savedSig != null &&
-          savedSig.isNotEmpty &&
-          savedSig != availability.enrollmentSignature) {
-        biometricsEnabled = false;
-        await store.setBiometricsEnabled(enabled: false);
-        notice =
-            'Biometric enrollment changed. Enter your PIN and re-enable '
-            'biometric unlock in Settings.';
+            'Biometric check failed during startup. Enter your PIN to unlock.';
       }
     }
 
@@ -168,13 +184,48 @@ class AppLockController extends Notifier<AppLockState> {
       _backgroundedAt = null;
       return;
     }
+    final now = nowOverride ?? DateTime.now();
     final leftAt = _backgroundedAt;
     _backgroundedAt = null;
     if (leftAt == null) return;
 
-    final elapsed = (nowOverride ?? DateTime.now()).difference(leftAt);
+    if (_isExternalFilePickerActive &&
+        !state.isLocked &&
+        _filePickerStartedAt != null &&
+        now.difference(_filePickerStartedAt!) <= maxFilePickerSuspension) {
+      // Android SAF pauses the activity while the user picks a backup file.
+      // Only suppress locking within the bounded picker grace period.
+      return;
+    }
+
+    final elapsed = now.difference(leftAt);
     if (elapsed.inSeconds >= state.config.autoLockTimeout.seconds) {
       state = state.copyWith(isLocked: true);
+    }
+  }
+
+  /// Runs [action] while temporarily suspending auto-lock for external file
+  /// picker UI. Always restores normal auto-lock on completion, cancel, or error.
+  Future<T> runWithFilePickerSuspension<T>(
+    Future<T> Function() action, {
+    DateTime? nowOverride,
+  }) async {
+    final startedAt = nowOverride ?? DateTime.now();
+    _isExternalFilePickerActive = true;
+    _filePickerStartedAt = startedAt;
+    try {
+      return await action();
+    } finally {
+      final finishedAt = nowOverride ?? DateTime.now();
+      final withinGrace =
+          finishedAt.difference(startedAt) <= maxFilePickerSuspension;
+      _isExternalFilePickerActive = false;
+      _filePickerStartedAt = null;
+      // Clear _backgroundedAt only when returning within the grace window so
+      // a long background pause still locks on the next resume.
+      if (withinGrace) {
+        _backgroundedAt = null;
+      }
     }
   }
 
@@ -356,11 +407,13 @@ class AppLockController extends Notifier<AppLockState> {
         .replaceAll(':', '-')
         .split('.')
         .first;
-    final savedUri = await FilePicker.saveFile(
-      fileName: 'dayforge_backup_$stamp.dfbk',
-      bytes: backupBytes,
-      mimeType: 'application/octet-stream',
-      dialogTitle: 'Save encrypted DayForge backup',
+    final savedUri = await runWithFilePickerSuspension(
+      () => FilePicker.saveFile(
+        fileName: 'dayforge_backup_$stamp.dfbk',
+        bytes: backupBytes,
+        mimeType: 'application/octet-stream',
+        dialogTitle: 'Save encrypted DayForge backup',
+      ),
     );
     if (savedUri == null) {
       return null;
@@ -376,9 +429,11 @@ class AppLockController extends Notifier<AppLockState> {
 
   /// Picks an existing `.dfbk` backup file and reads its bytes.
   Future<Uint8List?> pickBackupFileBytes() async {
-    final picked = await FilePicker.pickFile(
-      dialogTitle: 'Select encrypted DayForge backup (.dfbk)',
-      type: FileType.any,
+    final picked = await runWithFilePickerSuspension(
+      () => FilePicker.pickFile(
+        dialogTitle: 'Select encrypted DayForge backup (.dfbk)',
+        type: FileType.any,
+      ),
     );
     if (picked == null) return null;
     return picked.readAsBytes();

@@ -8,8 +8,10 @@ import '../screens/home_screen.dart';
 import '../screens/insights_screen.dart';
 import '../screens/settings_screen.dart';
 import '../screens/tasks_screen.dart';
+import '../theme/app_theme.dart';
 
-/// Persistent Material 3 navigation shell hosting DayForge's five sections.
+/// Persistent Material 3 navigation shell hosting DayForge's five primary
+/// sections with calm surface hierarchy and hairline top separation.
 class AppShell extends ConsumerWidget {
   const AppShell({super.key});
 
@@ -24,7 +26,7 @@ class AppShell extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final activeDestination = ref.watch(navigationProvider);
-    final outlineColor = Theme.of(context).colorScheme.outlineVariant;
+    final semantic = context.semanticColors;
 
     return Scaffold(
       body: IndexedStack(
@@ -33,7 +35,7 @@ class AppShell extends ConsumerWidget {
       ),
       bottomNavigationBar: DecoratedBox(
         decoration: BoxDecoration(
-          border: Border(top: BorderSide(color: outlineColor, width: 1)),
+          border: Border(top: BorderSide(color: semantic.borderSubtle, width: 1)),
         ),
         child: NavigationBar(
           selectedIndex: activeDestination.index,

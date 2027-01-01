@@ -7,13 +7,46 @@ plugins {
     id("dev.flutter.flutter-gradle-plugin")
 }
 
-// Optional release signing credentials loaded from gitignored android/key.properties.
+// Release signing credentials loaded from gitignored android/key.properties.
 // Never commit real keystores or signing passwords into source control.
+// Production release builds fail explicitly if signing is missing or invalid.
 val keystoreProperties = Properties()
 val keystorePropertiesFile = rootProject.file("key.properties")
-val hasReleaseKeystore = keystorePropertiesFile.exists()
-if (hasReleaseKeystore) {
+val requiredSigningKeys = listOf("keyAlias", "keyPassword", "storeFile", "storePassword")
+val isReleaseBuildRequested = gradle.startParameter.taskNames.any { task ->
+    task.contains("Release", ignoreCase = true)
+}
+
+fun missingReleaseSigningReason(): String? {
+    if (!keystorePropertiesFile.exists()) {
+        return "Missing android/key.properties. Copy android/key.properties.example " +
+            "to android/key.properties and configure a production keystore."
+    }
+    val missing = requiredSigningKeys.filter { key ->
+        keystoreProperties.getProperty(key).isNullOrBlank()
+    }
+    if (missing.isNotEmpty()) {
+        return "android/key.properties is missing required key(s): ${missing.joinToString(", ")}."
+    }
+    val storePath = keystoreProperties.getProperty("storeFile")!!
+    val storeFile = file(storePath)
+    if (!storeFile.exists()) {
+        return "Release keystore file not found at '$storePath' (configured in android/key.properties)."
+    }
+    return null
+}
+
+if (keystorePropertiesFile.exists()) {
     FileInputStream(keystorePropertiesFile).use { keystoreProperties.load(it) }
+}
+val releaseSigningError = missingReleaseSigningReason()
+val hasValidReleaseKeystore = releaseSigningError == null
+
+if (isReleaseBuildRequested && !hasValidReleaseKeystore) {
+    throw GradleException(
+        "DayForge release build blocked: $releaseSigningError " +
+            "Refusing to fall back to debug signing."
+    )
 }
 
 android {
@@ -40,11 +73,11 @@ android {
     }
 
     signingConfigs {
-        if (hasReleaseKeystore) {
+        if (hasValidReleaseKeystore) {
             create("release") {
                 keyAlias = keystoreProperties.getProperty("keyAlias")
                 keyPassword = keystoreProperties.getProperty("keyPassword")
-                storeFile = keystoreProperties.getProperty("storeFile")?.let { file(it) }
+                storeFile = file(keystoreProperties.getProperty("storeFile"))
                 storePassword = keystoreProperties.getProperty("storePassword")
             }
         }
@@ -52,13 +85,9 @@ android {
 
     buildTypes {
         release {
-            // Uses production keystore only when android/key.properties is provided.
-            // Falls back to debug signing for local device testing only — do NOT
-            // distribute a debug-signed APK as a production release.
-            signingConfig = if (hasReleaseKeystore) {
-                signingConfigs.getByName("release")
-            } else {
-                signingConfigs.getByName("debug")
+            // Never fall back to debug signing for release builds.
+            if (hasValidReleaseKeystore) {
+                signingConfig = signingConfigs.getByName("release")
             }
             // Keep R8 minification disabled until SQLCipher/Tink/Gson keep rules
             // are verified on an Android device build.

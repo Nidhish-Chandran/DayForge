@@ -22,7 +22,27 @@ final securityCapabilitiesProvider = Provider<List<SecurityCapabilityStatus>>((
   final lockState = ref.watch(appLockControllerProvider);
   final encryptionAsync = ref.watch(databaseEncryptionStatusProvider);
   final encryption = encryptionAsync.value;
+  final bioAvailability = ref.watch(biometricAvailabilityProvider).value;
   final backup = ref.watch(backupServiceProvider);
+
+  final SecurityCapabilityState bioState;
+  final String bioDescription;
+  if (lockState.config.biometricsEnabled) {
+    bioState = SecurityCapabilityState.active;
+    bioDescription = 'Enabled via Android local_auth with PIN fallback.';
+  } else if (!lockState.config.pinEnabled) {
+    bioState = SecurityCapabilityState.ready;
+    bioDescription =
+        'Implemented via Android local_auth. Enable PIN lock first to use biometrics.';
+  } else if (bioAvailability != null && !bioAvailability.isAvailable) {
+    bioState = SecurityCapabilityState.unavailable;
+    bioDescription =
+        'Implemented, but unavailable or not enrolled on this device.';
+  } else {
+    bioState = SecurityCapabilityState.ready;
+    bioDescription =
+        'Available on this device. Toggle Biometric unlock above to enable.';
+  }
 
   return [
     const SecurityCapabilityStatus(
@@ -35,19 +55,15 @@ final securityCapabilitiesProvider = Provider<List<SecurityCapabilityStatus>>((
       title: 'Application PIN lock',
       description: lockState.config.pinEnabled
           ? 'Enabled with salted Argon2id hashing and failed-attempt throttling.'
-          : 'Not configured yet. Enable PIN lock below to protect app access.',
+          : 'Not enabled yet. Enable PIN lock below to protect app access.',
       state: lockState.config.pinEnabled
           ? SecurityCapabilityState.active
           : SecurityCapabilityState.ready,
     ),
     SecurityCapabilityStatus(
       title: 'Biometric authentication',
-      description: lockState.config.biometricsEnabled
-          ? 'Enabled via Android local_auth with PIN fallback.'
-          : 'Available after enabling PIN protection on supported Android devices.',
-      state: lockState.config.biometricsEnabled
-          ? SecurityCapabilityState.active
-          : SecurityCapabilityState.ready,
+      description: bioDescription,
+      state: bioState,
     ),
     SecurityCapabilityStatus(
       title: 'Database encryption',
@@ -55,7 +71,7 @@ final securityCapabilitiesProvider = Provider<List<SecurityCapabilityStatus>>((
           'Checking active SQLCipher encryption status...',
       state: (encryption?.isDatabaseEncrypted ?? false)
           ? SecurityCapabilityState.active
-          : SecurityCapabilityState.planned,
+          : SecurityCapabilityState.unavailable,
     ),
     SecurityCapabilityStatus(
       title: 'Encrypted manual backup',
@@ -64,7 +80,7 @@ final securityCapabilitiesProvider = Provider<List<SecurityCapabilityStatus>>((
           : 'Not available in browser preview.',
       state: backup.isImplemented
           ? SecurityCapabilityState.active
-          : SecurityCapabilityState.planned,
+          : SecurityCapabilityState.unavailable,
     ),
   ];
 });

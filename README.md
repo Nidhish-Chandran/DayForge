@@ -32,6 +32,7 @@ No accounts, remote APIs, or cloud services are required.
 - Pomodoro and custom focus/break durations reconstructed from wall-clock timestamps.
 - Link focus sessions to habits or tasks without auto-completing them; persistent history.
 - Timezone-aware local reminders (`flutter_local_notifications` v23 + `timezone`, `inexactAllowWhileIdle`) with idempotent reconciliation and Android permission status controls.
+- **Notification privacy:** Android's `flutter_local_notifications` persists scheduled alerts in plaintext inside `shared_prefs/scheduled_notifications.xml` so reminders survive reboot without unlocking SQLCipher. Enable **Hide sensitive content in alerts** in Settings → Notifications (enabled automatically when turning on PIN lock) to store and display generic reminder titles and bodies instead of habit or task names.
 
 ### Security, App Lock & Encrypted Backup (Phase 6)
 - **Database schema version:** `4` (unchanged in Phase 6).
@@ -112,7 +113,7 @@ git clone https://github.com/Nidhish-Chandran/DayForge.git
 cd DayForge
 
 flutter pub get
-dart run build_runner build --delete-conflicting-outputs
+dart run build_runner build
 flutter analyze
 flutter test --reporter expanded
 
@@ -126,7 +127,7 @@ flutter build apk --debug
 flutter run -d web-server --web-port=8080 -t lib/main_web_preview.dart
 ```
 
-For release signing, copy `android/key.properties.example` to `android/key.properties` (gitignored) and provide your own keystore. Never commit real signing keys or passwords.
+For production release builds, copy `android/key.properties.example` to `android/key.properties` (gitignored) and provide all four required keys along with an existing keystore file. Release builds fail explicitly if valid signing configuration is missing and never fall back to debug signing. Debug builds do not require production signing credentials. Never commit real signing keys or passwords.
 
 ## Development & Verification Status
 
@@ -137,6 +138,7 @@ For release signing, copy `android/key.properties.example` to `android/key.prope
 - [x] Phase 5: Notifications & focus timer
 - [x] Phase 6: Security, app lock & encrypted backup
 - [x] Android emulator debug build & security audit (`Medium_Phone_API_37.0`)
+- [x] Android pre-release hardening (privacy-safe alerts, bounded SAF auto-lock suspension, UI status consistency, strict release signing guard)
 - [ ] Physical Android device testing (fingerprint hardware, Doze/OEM battery policies, reboot persistence)
 - [ ] Release signing & production APK
 

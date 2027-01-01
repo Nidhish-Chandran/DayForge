@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../providers/security_provider.dart';
 import '../screens/lock_screen.dart';
+import '../theme/app_theme.dart';
 
 /// Lifecycle-aware security gate wrapping protected application content.
 ///
@@ -46,9 +47,54 @@ class _AppLockGateState extends ConsumerState<AppLockGate>
   @override
   Widget build(BuildContext context) {
     final lockState = ref.watch(appLockControllerProvider);
+    // Fail closed: never mount protected screens while security state is still
+    // loading asynchronously from secure storage.
+    if (!lockState.isInitialized) {
+      return const _SecurityBootstrapView();
+    }
     if (lockState.isLocked) {
       return const LockScreen();
     }
     return widget.child;
+  }
+}
+
+/// Splash-matched screen rendered strictly while PIN/lock state loads.
+/// Contains zero user data and prevents any brief flash of protected screens.
+class _SecurityBootstrapView extends StatelessWidget {
+  const _SecurityBootstrapView();
+
+  @override
+  Widget build(BuildContext context) {
+    return PopScope(
+      canPop: false,
+      child: Scaffold(
+        backgroundColor: AppColors.darkBackground,
+        body: SafeArea(
+          child: Center(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Image.asset(
+                  'assets/branding/dayforge_splash_logo.png',
+                  width: 84,
+                  height: 84,
+                  errorBuilder: (_, _, _) => const SizedBox.shrink(),
+                ),
+                const SizedBox(height: AppSpacing.lg),
+                const SizedBox(
+                  width: 22,
+                  height: 22,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2.2,
+                    color: AppColors.forgeAmber,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
   }
 }

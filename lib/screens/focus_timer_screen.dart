@@ -9,11 +9,13 @@ import '../providers/dashboard_provider.dart';
 import '../providers/focus_providers.dart';
 import '../providers/habit_providers.dart';
 import '../providers/task_providers.dart';
+import '../theme/app_theme.dart';
+import '../widgets/app_pill.dart';
+import '../widgets/grouped_card.dart';
 import '../widgets/section_header.dart';
 
-/// Dedicated Focus Timer screen supporting Pomodoro cycles, custom durations,
-/// timestamp-based countdown recovery, optional habit/task linking, and
-/// session history tracking.
+/// Distraction-free Focus Timer screen with Pomodoro cycles, custom durations,
+/// timestamp-based recovery, optional habit/task linking, and session history.
 class FocusTimerScreen extends ConsumerStatefulWidget {
   const FocusTimerScreen({super.key});
 
@@ -46,39 +48,10 @@ class _FocusTimerScreenState extends ConsumerState<FocusTimerScreen>
   }
 
   Future<void> _showCustomDurationDialog() async {
-    final controller = TextEditingController();
     final minutes = await showDialog<int>(
       context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Custom focus duration'),
-        content: TextField(
-          controller: controller,
-          autofocus: true,
-          keyboardType: TextInputType.number,
-          decoration: const InputDecoration(
-            labelText: 'Minutes (1–180)',
-            hintText: 'e.g. 50',
-            border: OutlineInputBorder(),
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () {
-              final parsed = int.tryParse(controller.text.trim());
-              if (parsed != null && parsed >= 1 && parsed <= 180) {
-                Navigator.of(context).pop(parsed);
-              }
-            },
-            child: const Text('Apply'),
-          ),
-        ],
-      ),
+      builder: (_) => const _CustomDurationDialog(),
     );
-    controller.dispose();
     if (minutes != null) {
       ref
           .read(focusTimerControllerProvider.notifier)
@@ -89,115 +62,12 @@ class _FocusTimerScreenState extends ConsumerState<FocusTimerScreen>
   Future<void> _showSettingsSheet() async {
     final current = ref.read(focusTimerPreferencesProvider).value ??
         FocusTimerPreferences.defaults;
-    final focusCtrl = TextEditingController(text: '${current.focusMinutes}');
-    final shortCtrl =
-        TextEditingController(text: '${current.shortBreakMinutes}');
-    final longCtrl = TextEditingController(text: '${current.longBreakMinutes}');
-    final cycleCtrl =
-        TextEditingController(text: '${current.sessionsBeforeLongBreak}');
-
     final updated = await showModalBottomSheet<FocusTimerPreferences>(
       context: context,
       isScrollControlled: true,
       showDragHandle: true,
-      builder: (context) => Padding(
-        padding: EdgeInsets.fromLTRB(
-          20,
-          4,
-          20,
-          20 + MediaQuery.of(context).viewInsets.bottom,
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              'Pomodoro durations',
-              style: Theme.of(context).textTheme.titleMedium,
-            ),
-            const SizedBox(height: 12),
-            Row(
-              children: [
-                Expanded(
-                  child: TextField(
-                    controller: focusCtrl,
-                    keyboardType: TextInputType.number,
-                    decoration: const InputDecoration(
-                      labelText: 'Focus (min)',
-                      border: OutlineInputBorder(),
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: TextField(
-                    controller: shortCtrl,
-                    keyboardType: TextInputType.number,
-                    decoration: const InputDecoration(
-                      labelText: 'Short break',
-                      border: OutlineInputBorder(),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 10),
-            Row(
-              children: [
-                Expanded(
-                  child: TextField(
-                    controller: longCtrl,
-                    keyboardType: TextInputType.number,
-                    decoration: const InputDecoration(
-                      labelText: 'Long break',
-                      border: OutlineInputBorder(),
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: TextField(
-                    controller: cycleCtrl,
-                    keyboardType: TextInputType.number,
-                    decoration: const InputDecoration(
-                      labelText: 'Focuses before long',
-                      border: OutlineInputBorder(),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 16),
-            SizedBox(
-              width: double.infinity,
-              child: FilledButton(
-                onPressed: () {
-                  final f = int.tryParse(focusCtrl.text.trim()) ?? 25;
-                  final s = int.tryParse(shortCtrl.text.trim()) ?? 5;
-                  final l = int.tryParse(longCtrl.text.trim()) ?? 15;
-                  final c = int.tryParse(cycleCtrl.text.trim()) ?? 4;
-                  Navigator.of(context).pop(
-                    FocusTimerPreferences(
-                      focusMinutes: f.clamp(1, 180),
-                      shortBreakMinutes: s.clamp(1, 60),
-                      longBreakMinutes: l.clamp(1, 90),
-                      sessionsBeforeLongBreak: c.clamp(1, 12),
-                    ),
-                  );
-                },
-                child: const Text('Save durations'),
-              ),
-            ),
-          ],
-        ),
-      ),
+      builder: (_) => _PomodoroSettingsSheet(current: current),
     );
-
-    focusCtrl.dispose();
-    shortCtrl.dispose();
-    longCtrl.dispose();
-    cycleCtrl.dispose();
-
     if (updated != null) {
       await ref
           .read(focusTimerControllerProvider.notifier)
@@ -223,7 +93,10 @@ class _FocusTimerScreenState extends ConsumerState<FocusTimerScreen>
         ref.watch(recentFocusSessionsProvider).value ?? const [];
 
     final scheme = Theme.of(context).colorScheme;
+    final semantic = context.semanticColors;
     final textTheme = Theme.of(context).textTheme;
+    final isBreak = timerState.selectedType != FocusSessionType.focus;
+    final ringColor = isBreak ? semantic.info : scheme.primary;
 
     return Scaffold(
       appBar: AppBar(
@@ -238,11 +111,17 @@ class _FocusTimerScreenState extends ConsumerState<FocusTimerScreen>
       ),
       body: SafeArea(
         child: ListView(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
+          padding: const EdgeInsets.fromLTRB(
+            AppSpacing.md,
+            AppSpacing.xs,
+            AppSpacing.md,
+            AppSpacing.xxl,
+          ),
           children: [
+            // Mode selector
             Wrap(
-              spacing: 8,
-              runSpacing: 8,
+              spacing: AppSpacing.xs,
+              runSpacing: AppSpacing.xs,
               alignment: WrapAlignment.center,
               children: [
                 for (final type in FocusSessionType.values)
@@ -267,47 +146,51 @@ class _FocusTimerScreenState extends ConsumerState<FocusTimerScreen>
                 ),
               ],
             ),
-            const SizedBox(height: 24),
+            const SizedBox(height: AppSpacing.xl),
+
+            // Calm distraction-free countdown ring
             Center(
               child: SizedBox(
-                width: 228,
-                height: 228,
+                width: 248,
+                height: 248,
                 child: Stack(
                   alignment: Alignment.center,
                   children: [
                     SizedBox(
-                      width: 228,
-                      height: 228,
+                      width: 248,
+                      height: 248,
                       child: CircularProgressIndicator(
                         value: timerState.progress,
                         strokeWidth: 10,
+                        strokeCap: StrokeCap.round,
                         backgroundColor: scheme.surfaceContainerHigh,
-                        valueColor: AlwaysStoppedAnimation<Color>(
-                          timerState.selectedType == FocusSessionType.focus
-                              ? scheme.primary
-                              : scheme.tertiary,
-                        ),
+                        valueColor: AlwaysStoppedAnimation<Color>(ringColor),
                       ),
                     ),
                     Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
+                        AppPill(
+                          label: timerState.selectedType.label,
+                          foreground: ringColor,
+                          background: isBreak
+                              ? semantic.infoContainer
+                              : scheme.primaryContainer,
+                        ),
+                        const SizedBox(height: AppSpacing.xs),
                         Text(
                           timerState.formattedRemaining,
-                          style: textTheme.displaySmall?.copyWith(
-                            fontWeight: FontWeight.w600,
+                          style: textTheme.displayMedium?.copyWith(
+                            fontWeight: FontWeight.w700,
                             letterSpacing: 1.5,
+                            color: scheme.onSurface,
+                            fontFeatures: const [FontFeature.tabularFigures()],
                           ),
                         ),
-                        const SizedBox(height: 4),
+                        const SizedBox(height: AppSpacing.xs),
                         Text(
-                          timerState.selectedType.label,
-                          style: textTheme.bodySmall,
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          '${timerState.completedFocusCycleCount} focus done today '
-                          '(long break every ${prefs.sessionsBeforeLongBreak})',
+                          '${timerState.completedFocusCycleCount} focus done '
+                          '(long break / ${prefs.sessionsBeforeLongBreak})',
                           style: textTheme.labelSmall,
                           textAlign: TextAlign.center,
                         ),
@@ -317,7 +200,9 @@ class _FocusTimerScreenState extends ConsumerState<FocusTimerScreen>
                 ),
               ),
             ),
-            const SizedBox(height: 24),
+            const SizedBox(height: AppSpacing.xl),
+
+            // Primary controls
             Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
@@ -339,7 +224,7 @@ class _FocusTimerScreenState extends ConsumerState<FocusTimerScreen>
                     icon: const Icon(Icons.play_arrow_rounded),
                     label: const Text('Resume'),
                   ),
-                const SizedBox(width: 12),
+                const SizedBox(width: AppSpacing.sm),
                 OutlinedButton.icon(
                   onPressed: timerState.hasActiveSession ||
                           timerState.remainingSeconds != timerState.plannedSeconds
@@ -350,29 +235,18 @@ class _FocusTimerScreenState extends ConsumerState<FocusTimerScreen>
                 ),
               ],
             ),
-            const SizedBox(height: 20),
-            Card(
-              color: scheme.surfaceContainerLow,
-              child: Padding(
-                padding: const EdgeInsets.all(12),
-                child: Text(
-                  'Remaining time is calculated from saved timestamps so the '
-                  'countdown stays accurate after backgrounding or reopening. '
-                  'Completing a session never automatically marks a habit or '
-                  'task done.',
-                  style: textTheme.bodySmall,
-                ),
-              ),
-            ),
-            const SizedBox(height: 20),
+            const SizedBox(height: AppSpacing.xl),
+
+            // Optional habit/task linking
             const SectionHeader(title: 'Link session (optional)'),
-            const SizedBox(height: 8),
+            const SizedBox(height: AppSpacing.xs),
             Card(
               child: Padding(
-                padding: const EdgeInsets.all(14),
+                padding: AppSpacing.cardPadding,
                 child: Column(
                   children: [
                     DropdownButtonFormField<int?>(
+                      isExpanded: true,
                       initialValue: habits.any(
                         (h) => h.habit.id == timerState.linkedHabitId,
                       )
@@ -380,7 +254,6 @@ class _FocusTimerScreenState extends ConsumerState<FocusTimerScreen>
                           : null,
                       decoration: const InputDecoration(
                         labelText: 'Habit',
-                        border: OutlineInputBorder(),
                         isDense: true,
                       ),
                       items: [
@@ -391,15 +264,20 @@ class _FocusTimerScreenState extends ConsumerState<FocusTimerScreen>
                         for (final entry in habits)
                           DropdownMenuItem<int?>(
                             value: entry.habit.id,
-                            child: Text(entry.habit.title),
+                            child: Text(
+                              entry.habit.title,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
                           ),
                       ],
                       onChanged: timerState.hasActiveSession
                           ? null
                           : controller.setLinkedHabit,
                     ),
-                    const SizedBox(height: 12),
+                    const SizedBox(height: AppSpacing.sm),
                     DropdownButtonFormField<int?>(
+                      isExpanded: true,
                       initialValue: tasks.any(
                         (t) => t.id == timerState.linkedTaskId,
                       )
@@ -408,7 +286,6 @@ class _FocusTimerScreenState extends ConsumerState<FocusTimerScreen>
                       decoration: InputDecoration(
                         labelText:
                             'Task (${DateFormatting.formatShortDate(today)})',
-                        border: const OutlineInputBorder(),
                         isDense: true,
                       ),
                       items: [
@@ -419,7 +296,11 @@ class _FocusTimerScreenState extends ConsumerState<FocusTimerScreen>
                         for (final task in tasks)
                           DropdownMenuItem<int?>(
                             value: task.id,
-                            child: Text(task.title),
+                            child: Text(
+                              task.title,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
                           ),
                       ],
                       onChanged: timerState.hasActiveSession
@@ -430,13 +311,22 @@ class _FocusTimerScreenState extends ConsumerState<FocusTimerScreen>
                 ),
               ),
             ),
-            const SizedBox(height: 22),
+            const SizedBox(height: AppSpacing.xs),
+            Text(
+              'Remaining time uses saved timestamps so it stays accurate after '
+              'backgrounding. Completing a session never marks a habit or task '
+              'done automatically.',
+              style: textTheme.labelSmall,
+            ),
+            const SizedBox(height: AppSpacing.xl),
+
+            // Recent sessions
             const SectionHeader(title: 'Recent focus sessions'),
-            const SizedBox(height: 8),
+            const SizedBox(height: AppSpacing.xs),
             if (recentSessions.isEmpty)
               Card(
                 child: Padding(
-                  padding: const EdgeInsets.all(14),
+                  padding: AppSpacing.cardPadding,
                   child: Text(
                     'No focus sessions recorded yet.',
                     style: textTheme.bodySmall,
@@ -444,51 +334,215 @@ class _FocusTimerScreenState extends ConsumerState<FocusTimerScreen>
                 ),
               )
             else
-              Card(
-                child: Column(
-                  children: [
-                    for (var i = 0; i < recentSessions.length; i++) ...[
-                      ListTile(
-                        dense: true,
-                        leading: Icon(
-                          recentSessions[i].sessionType == FocusSessionType.focus
-                              ? Icons.timer_outlined
-                              : Icons.coffee_outlined,
-                          size: 18,
-                          color: recentSessions[i].status ==
-                                  FocusSessionStatus.completed
-                              ? scheme.primary
-                              : scheme.onSurfaceVariant,
-                        ),
-                        title: Text(
-                          '${recentSessions[i].sessionType.label}'
-                          '${recentSessions[i].linkedHabitTitle != null ? ' • ${recentSessions[i].linkedHabitTitle}' : ''}'
-                          '${recentSessions[i].linkedTaskTitle != null ? ' • ${recentSessions[i].linkedTaskTitle}' : ''}',
-                        ),
-                        subtitle: Text(
-                          '${DateFormatting.formatShortDate(recentSessions[i].startTimestamp)} • '
-                          '${recentSessions[i].status.label}',
-                        ),
-                        trailing: Text(
-                          recentSessions[i].status ==
-                                      FocusSessionStatus.completed &&
-                                  recentSessions[i].sessionType ==
-                                      FocusSessionType.focus
-                              ? DateFormatting.formatMinutesCompact(
-                                  (recentSessions[i].actualFocusedSeconds / 60)
-                                      .round(),
-                                )
-                              : '—',
-                          style: textTheme.labelMedium,
+              GroupedCard(
+                children: [
+                  for (final session in recentSessions)
+                    ListTile(
+                      dense: true,
+                      leading: Icon(
+                        session.sessionType == FocusSessionType.focus
+                            ? Icons.timer_outlined
+                            : Icons.coffee_outlined,
+                        size: AppIconSizes.sm,
+                        color: session.status == FocusSessionStatus.completed
+                            ? semantic.success
+                            : scheme.onSurfaceVariant,
+                      ),
+                      title: Text(
+                        '${session.sessionType.label}'
+                        '${session.linkedHabitTitle != null ? ' • ${session.linkedHabitTitle}' : ''}'
+                        '${session.linkedTaskTitle != null ? ' • ${session.linkedTaskTitle}' : ''}',
+                      ),
+                      subtitle: Text(
+                        '${DateFormatting.formatShortDate(session.startTimestamp)} • '
+                        '${session.status.label}',
+                      ),
+                      trailing: Text(
+                        session.status == FocusSessionStatus.completed &&
+                                session.sessionType == FocusSessionType.focus
+                            ? DateFormatting.formatMinutesCompact(
+                                (session.actualFocusedSeconds / 60).round(),
+                              )
+                            : '—',
+                        style: textTheme.labelMedium?.copyWith(
+                          fontFeatures: const [FontFeature.tabularFigures()],
                         ),
                       ),
-                      if (i < recentSessions.length - 1) const Divider(),
-                    ],
-                  ],
-                ),
+                    ),
+                ],
               ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+class _CustomDurationDialog extends StatefulWidget {
+  const _CustomDurationDialog();
+
+  @override
+  State<_CustomDurationDialog> createState() => _CustomDurationDialogState();
+}
+
+class _CustomDurationDialogState extends State<_CustomDurationDialog> {
+  final _controller = TextEditingController();
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _apply() {
+    final parsed = int.tryParse(_controller.text.trim());
+    if (parsed != null && parsed >= 1 && parsed <= 180) {
+      Navigator.of(context).pop(parsed);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('Custom focus duration'),
+      content: TextField(
+        controller: _controller,
+        autofocus: true,
+        keyboardType: TextInputType.number,
+        onSubmitted: (_) => _apply(),
+        decoration: const InputDecoration(
+          labelText: 'Minutes (1–180)',
+          hintText: 'e.g. 50',
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('Cancel'),
+        ),
+        FilledButton(onPressed: _apply, child: const Text('Apply')),
+      ],
+    );
+  }
+}
+
+class _PomodoroSettingsSheet extends StatefulWidget {
+  const _PomodoroSettingsSheet({required this.current});
+
+  final FocusTimerPreferences current;
+
+  @override
+  State<_PomodoroSettingsSheet> createState() => _PomodoroSettingsSheetState();
+}
+
+class _PomodoroSettingsSheetState extends State<_PomodoroSettingsSheet> {
+  late final TextEditingController _focusCtrl;
+  late final TextEditingController _shortCtrl;
+  late final TextEditingController _longCtrl;
+  late final TextEditingController _cycleCtrl;
+
+  @override
+  void initState() {
+    super.initState();
+    _focusCtrl = TextEditingController(text: '${widget.current.focusMinutes}');
+    _shortCtrl =
+        TextEditingController(text: '${widget.current.shortBreakMinutes}');
+    _longCtrl =
+        TextEditingController(text: '${widget.current.longBreakMinutes}');
+    _cycleCtrl = TextEditingController(
+      text: '${widget.current.sessionsBeforeLongBreak}',
+    );
+  }
+
+  @override
+  void dispose() {
+    _focusCtrl.dispose();
+    _shortCtrl.dispose();
+    _longCtrl.dispose();
+    _cycleCtrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: EdgeInsets.fromLTRB(
+        AppSpacing.lg,
+        AppSpacing.xxs,
+        AppSpacing.lg,
+        AppSpacing.lg + MediaQuery.of(context).viewInsets.bottom,
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Pomodoro durations',
+            style: Theme.of(context).textTheme.titleLarge,
+          ),
+          const SizedBox(height: AppSpacing.md),
+          Row(
+            children: [
+              Expanded(
+                child: TextField(
+                  controller: _focusCtrl,
+                  keyboardType: TextInputType.number,
+                  decoration: const InputDecoration(labelText: 'Focus (min)'),
+                ),
+              ),
+              const SizedBox(width: AppSpacing.sm),
+              Expanded(
+                child: TextField(
+                  controller: _shortCtrl,
+                  keyboardType: TextInputType.number,
+                  decoration: const InputDecoration(labelText: 'Short break'),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          Row(
+            children: [
+              Expanded(
+                child: TextField(
+                  controller: _longCtrl,
+                  keyboardType: TextInputType.number,
+                  decoration: const InputDecoration(labelText: 'Long break'),
+                ),
+              ),
+              const SizedBox(width: AppSpacing.sm),
+              Expanded(
+                child: TextField(
+                  controller: _cycleCtrl,
+                  keyboardType: TextInputType.number,
+                  decoration:
+                      const InputDecoration(labelText: 'Focuses before long'),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.lg),
+          SizedBox(
+            width: double.infinity,
+            child: FilledButton(
+              onPressed: () {
+                final f = int.tryParse(_focusCtrl.text.trim()) ?? 25;
+                final s = int.tryParse(_shortCtrl.text.trim()) ?? 5;
+                final l = int.tryParse(_longCtrl.text.trim()) ?? 15;
+                final c = int.tryParse(_cycleCtrl.text.trim()) ?? 4;
+                Navigator.of(context).pop(
+                  FocusTimerPreferences(
+                    focusMinutes: f.clamp(1, 180),
+                    shortBreakMinutes: s.clamp(1, 60),
+                    longBreakMinutes: l.clamp(1, 90),
+                    sessionsBeforeLongBreak: c.clamp(1, 12),
+                  ),
+                );
+              },
+              child: const Text('Save durations'),
+            ),
+          ),
+        ],
       ),
     );
   }

@@ -1,7 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 
-/// Restrained empty-state panel used when no records exist or a module is
-/// awaiting its dedicated milestone.
+import '../theme/app_theme.dart';
+
+/// Calm empty-state card with an optional direct call-to-action button.
 class EmptyStateView extends StatelessWidget {
   const EmptyStateView({
     super.key,
@@ -9,12 +10,16 @@ class EmptyStateView extends StatelessWidget {
     required this.title,
     required this.description,
     this.footnote,
+    this.actionLabel,
+    this.onAction,
   });
 
   final IconData icon;
   final String title;
   final String description;
   final String? footnote;
+  final String? actionLabel;
+  final VoidCallback? onAction;
 
   @override
   Widget build(BuildContext context) {
@@ -23,29 +28,45 @@ class EmptyStateView extends StatelessWidget {
 
     return Card(
       child: Padding(
-        padding: const EdgeInsets.all(20),
+        padding: const EdgeInsets.all(AppSpacing.lg),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Container(
-              padding: const EdgeInsets.all(10),
+              width: 40,
+              height: 40,
               decoration: BoxDecoration(
                 color: colorScheme.primaryContainer,
-                borderRadius: BorderRadius.circular(10),
+                borderRadius: AppRadii.control,
               ),
-              child: Icon(icon, size: 22, color: colorScheme.primary),
+              child: Icon(
+                icon,
+                size: AppIconSizes.md,
+                color: colorScheme.primary,
+              ),
             ),
-            const SizedBox(height: 14),
+            const SizedBox(height: AppSpacing.sm),
             Text(title, style: textTheme.titleMedium),
-            const SizedBox(height: 6),
-            Text(description, style: textTheme.bodyMedium?.copyWith(
-              color: colorScheme.onSurfaceVariant,
-            )),
+            const SizedBox(height: AppSpacing.xxs),
+            Text(
+              description,
+              style: textTheme.bodySmall?.copyWith(
+                color: colorScheme.onSurfaceVariant,
+              ),
+            ),
+            if (actionLabel != null && onAction != null) ...[
+              const SizedBox(height: AppSpacing.md),
+              FilledButton.tonalIcon(
+                onPressed: onAction,
+                icon: const Icon(Icons.add_rounded, size: AppIconSizes.sm),
+                label: Text(actionLabel!),
+              ),
+            ],
             if (footnote != null) ...[
-              const SizedBox(height: 12),
-              Divider(color: colorScheme.outlineVariant),
-              const SizedBox(height: 10),
+              const SizedBox(height: AppSpacing.sm),
+              const Divider(),
+              const SizedBox(height: AppSpacing.xs),
               Text(footnote!, style: textTheme.bodySmall),
             ],
           ],

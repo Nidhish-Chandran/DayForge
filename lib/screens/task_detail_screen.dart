@@ -5,11 +5,14 @@ import '../models/dashboard_summary.dart';
 import '../models/task_models.dart';
 import '../providers/dashboard_provider.dart';
 import '../providers/task_providers.dart';
+import '../theme/app_theme.dart';
+import '../widgets/grouped_card.dart';
+import '../widgets/inline_banner.dart';
 import '../widgets/section_header.dart';
 import 'task_form_screen.dart';
 
-/// Detailed view for a single one-time task with subtasks, status controls,
-/// priority switching, rescheduling, edit, and delete confirmation.
+/// Redesigned detail view for a single one-time task with inline overdue notice,
+/// status/priority selectors, grouped metadata, and subtask progress checklist.
 class TaskDetailScreen extends ConsumerStatefulWidget {
   const TaskDetailScreen({super.key, required this.taskId});
 
@@ -97,7 +100,13 @@ class _TaskDetailScreenState extends ConsumerState<TaskDetailScreen> {
       ),
       error: (error, _) => Scaffold(
         appBar: AppBar(title: const Text('Task details')),
-        body: Center(child: Text('Unable to load task: $error')),
+        body: Padding(
+          padding: AppSpacing.pagePadding,
+          child: InlineBanner(
+            message: 'Unable to load task: $error',
+            tone: InlineBannerTone.error,
+          ),
+        ),
       ),
       data: (task) {
         if (task == null) {
@@ -107,7 +116,7 @@ class _TaskDetailScreenState extends ConsumerState<TaskDetailScreen> {
           );
         }
 
-        final colorScheme = Theme.of(context).colorScheme;
+        final semantic = context.semanticColors;
         final textTheme = Theme.of(context).textTheme;
         final isOverdue = task.isOverdueOn(today);
         final controller = ref.read(taskControllerProvider);
@@ -136,7 +145,7 @@ class _TaskDetailScreenState extends ConsumerState<TaskDetailScreen> {
                 tooltip: 'Delete task',
                 icon: Icon(
                   Icons.delete_outline_rounded,
-                  color: colorScheme.error,
+                  color: semantic.error,
                 ),
                 onPressed: () => _confirmDelete(task),
               ),
@@ -144,50 +153,33 @@ class _TaskDetailScreenState extends ConsumerState<TaskDetailScreen> {
           ),
           body: SafeArea(
             child: ListView(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
+              padding: const EdgeInsets.fromLTRB(
+                AppSpacing.md,
+                AppSpacing.xs,
+                AppSpacing.md,
+                AppSpacing.xxl,
+              ),
               children: [
                 Text(task.title, style: textTheme.headlineSmall),
                 if (task.description.isNotEmpty) ...[
-                  const SizedBox(height: 8),
+                  const SizedBox(height: AppSpacing.xs),
                   Text(task.description, style: textTheme.bodyMedium),
                 ],
                 if (isOverdue) ...[
-                  const SizedBox(height: 12),
-                  Container(
-                    padding: const EdgeInsets.all(10),
-                    decoration: BoxDecoration(
-                      color: colorScheme.error.withValues(alpha: 0.12),
-                      borderRadius: BorderRadius.circular(10),
-                      border: Border.all(
-                        color: colorScheme.error.withValues(alpha: 0.35),
-                      ),
-                    ),
-                    child: Row(
-                      children: [
-                        Icon(
-                          Icons.warning_amber_rounded,
-                          size: 18,
-                          color: colorScheme.error,
-                        ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: Text(
-                            'This task is overdue. Complete or reschedule it.',
-                            style: textTheme.bodySmall?.copyWith(
-                              color: colorScheme.error,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
+                  const SizedBox(height: AppSpacing.sm),
+                  const InlineBanner(
+                    message:
+                        'This task is overdue. Complete or reschedule it.',
+                    tone: InlineBannerTone.error,
+                    icon: Icons.warning_amber_rounded,
                   ),
                 ],
-                const SizedBox(height: 18),
+                const SizedBox(height: AppSpacing.lg),
                 const SectionHeader(title: 'Status'),
-                const SizedBox(height: 8),
+                const SizedBox(height: AppSpacing.xs),
                 Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
+                  spacing: AppSpacing.xs,
+                  runSpacing: AppSpacing.xs,
                   children: [
                     for (final status in TaskStatus.values)
                       ChoiceChip(
@@ -198,12 +190,12 @@ class _TaskDetailScreenState extends ConsumerState<TaskDetailScreen> {
                       ),
                   ],
                 ),
-                const SizedBox(height: 18),
+                const SizedBox(height: AppSpacing.lg),
                 const SectionHeader(title: 'Priority'),
-                const SizedBox(height: 8),
+                const SizedBox(height: AppSpacing.xs),
                 Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
+                  spacing: AppSpacing.xs,
+                  runSpacing: AppSpacing.xs,
                   children: [
                     for (final priority in TaskPriority.values)
                       ChoiceChip(
@@ -214,75 +206,75 @@ class _TaskDetailScreenState extends ConsumerState<TaskDetailScreen> {
                       ),
                   ],
                 ),
-                const SizedBox(height: 18),
+                const SizedBox(height: AppSpacing.lg),
                 const SectionHeader(title: 'Details & dates'),
-                const SizedBox(height: 8),
-                Card(
-                  child: Padding(
-                    padding: const EdgeInsets.all(16),
-                    child: Column(
-                      children: [
-                        _DetailRow(
-                          icon: Icons.event_rounded,
-                          label: 'Assigned date',
-                          value: DateFormatting.formatShortDate(
-                            DateFormatting.parseIsoDate(task.scheduledDate),
-                          ),
-                        ),
-                        if (task.formattedDeadline != null) ...[
-                          const SizedBox(height: 8),
-                          _DetailRow(
-                            icon: Icons.schedule_rounded,
-                            label: 'Deadline',
-                            value: task.formattedDeadline!,
-                          ),
-                        ],
-                        const SizedBox(height: 8),
-                        _DetailRow(
-                          icon: Icons.timer_outlined,
-                          label: 'Estimated duration',
-                          value: task.estimatedDurationMinutes != null &&
-                                  task.estimatedDurationMinutes! > 0
-                              ? DateFormatting.formatMinutesCompact(
-                                  task.estimatedDurationMinutes!,
-                                )
-                              : 'Not set',
-                        ),
-                        if (task.categoryName != null) ...[
-                          const SizedBox(height: 8),
-                          _DetailRow(
-                            icon: Icons.label_outline_rounded,
-                            label: 'Category',
-                            value: task.categoryName!,
-                          ),
-                        ],
-                        if (task.completedAt != null) ...[
-                          const SizedBox(height: 8),
-                          _DetailRow(
-                            icon: Icons.check_circle_outline_rounded,
-                            label: 'Completed on',
-                            value: DateFormatting.formatShortDate(
-                              task.completedAt!,
-                            ),
-                          ),
-                        ],
-                        const SizedBox(height: 8),
-                        _DetailRow(
-                          icon: Icons.calendar_today_rounded,
-                          label: 'Created',
-                          value: DateFormatting.formatShortDate(task.createdAt),
-                        ),
-                      ],
+                const SizedBox(height: AppSpacing.xs),
+                GroupedCard(
+                  children: [
+                    _DetailRow(
+                      icon: Icons.event_rounded,
+                      label: 'Assigned date',
+                      value: DateFormatting.formatShortDate(
+                        DateFormatting.parseIsoDate(task.scheduledDate),
+                      ),
                     ),
-                  ),
+                    if (task.formattedDeadline != null)
+                      _DetailRow(
+                        icon: Icons.schedule_rounded,
+                        label: 'Deadline',
+                        value: task.formattedDeadline!,
+                      ),
+                    _DetailRow(
+                      icon: Icons.timer_outlined,
+                      label: 'Estimated duration',
+                      value: task.estimatedDurationMinutes != null &&
+                              task.estimatedDurationMinutes! > 0
+                          ? DateFormatting.formatMinutesCompact(
+                              task.estimatedDurationMinutes!,
+                            )
+                          : 'Not set',
+                    ),
+                    if (task.categoryName != null)
+                      _DetailRow(
+                        icon: Icons.label_outline_rounded,
+                        label: 'Category',
+                        value: task.categoryName!,
+                      ),
+                    if (task.completedAt != null)
+                      _DetailRow(
+                        icon: Icons.check_circle_outline_rounded,
+                        label: 'Completed on',
+                        value: DateFormatting.formatShortDate(task.completedAt!),
+                      ),
+                    _DetailRow(
+                      icon: Icons.calendar_today_rounded,
+                      label: 'Created',
+                      value: DateFormatting.formatShortDate(task.createdAt),
+                    ),
+                  ],
                 ),
-                const SizedBox(height: 20),
+                const SizedBox(height: AppSpacing.xl),
                 SectionHeader(
                   title: task.subtasks.isEmpty
                       ? 'Subtasks'
                       : 'Subtasks (${task.completedSubtaskCount}/${task.subtasks.length})',
                 ),
-                const SizedBox(height: 8),
+                if (task.subtasks.isNotEmpty) ...[
+                  const SizedBox(height: AppSpacing.xs),
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(AppRadii.pill),
+                    child: LinearProgressIndicator(
+                      value: task.completedSubtaskCount / task.subtasks.length,
+                      minHeight: 5,
+                      valueColor: AlwaysStoppedAnimation<Color>(
+                        task.completedSubtaskCount == task.subtasks.length
+                            ? semantic.success
+                            : Theme.of(context).colorScheme.primary,
+                      ),
+                    ),
+                  ),
+                ],
+                const SizedBox(height: AppSpacing.sm),
                 Row(
                   children: [
                     Expanded(
@@ -292,11 +284,11 @@ class _TaskDetailScreenState extends ConsumerState<TaskDetailScreen> {
                         onSubmitted: (_) => _addSubtask(),
                         decoration: const InputDecoration(
                           labelText: 'Add subtask',
-                          border: OutlineInputBorder(),
+                          hintText: 'Break into a smaller step',
                         ),
                       ),
                     ),
-                    const SizedBox(width: 8),
+                    const SizedBox(width: AppSpacing.xs),
                     IconButton.filledTonal(
                       onPressed: _addSubtask,
                       icon: const Icon(Icons.add_rounded),
@@ -304,11 +296,11 @@ class _TaskDetailScreenState extends ConsumerState<TaskDetailScreen> {
                     ),
                   ],
                 ),
-                const SizedBox(height: 10),
+                const SizedBox(height: AppSpacing.sm),
                 if (task.subtasks.isEmpty)
                   Card(
                     child: Padding(
-                      padding: const EdgeInsets.all(14),
+                      padding: AppSpacing.cardPadding,
                       child: Text(
                         'No subtasks yet. Break this task into smaller steps.',
                         style: textTheme.bodySmall,
@@ -316,40 +308,35 @@ class _TaskDetailScreenState extends ConsumerState<TaskDetailScreen> {
                     ),
                   )
                 else
-                  Card(
-                    child: Column(
-                      children: [
-                        for (var i = 0; i < task.subtasks.length; i++) ...[
-                          CheckboxListTile(
-                            value: task.subtasks[i].isCompleted,
-                            controlAffinity: ListTileControlAffinity.leading,
-                            title: Text(
-                              task.subtasks[i].title,
-                              style: TextStyle(
-                                decoration: task.subtasks[i].isCompleted
-                                    ? TextDecoration.lineThrough
-                                    : null,
-                              ),
-                            ),
-                            secondary: IconButton(
-                              icon: const Icon(
-                                Icons.delete_outline_rounded,
-                                size: 20,
-                              ),
-                              tooltip: 'Delete subtask',
-                              onPressed: () => controller.deleteSubtask(
-                                task.subtasks[i].id,
-                              ),
-                            ),
-                            onChanged: (checked) => controller.toggleSubtask(
-                              task.subtasks[i].id,
-                              checked ?? false,
+                  GroupedCard(
+                    children: [
+                      for (final subtask in task.subtasks)
+                        CheckboxListTile(
+                          value: subtask.isCompleted,
+                          controlAffinity: ListTileControlAffinity.leading,
+                          title: Text(
+                            subtask.title,
+                            style: TextStyle(
+                              decoration: subtask.isCompleted
+                                  ? TextDecoration.lineThrough
+                                  : null,
                             ),
                           ),
-                          if (i < task.subtasks.length - 1) const Divider(),
-                        ],
-                      ],
-                    ),
+                          secondary: IconButton(
+                            icon: const Icon(
+                              Icons.delete_outline_rounded,
+                              size: AppIconSizes.md,
+                            ),
+                            tooltip: 'Delete subtask',
+                            onPressed: () =>
+                                controller.deleteSubtask(subtask.id),
+                          ),
+                          onChanged: (checked) => controller.toggleSubtask(
+                            subtask.id,
+                            checked ?? false,
+                          ),
+                        ),
+                    ],
                   ),
               ],
             ),
@@ -375,19 +362,30 @@ class _DetailRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
     final colorScheme = Theme.of(context).colorScheme;
-    return Row(
-      children: [
-        Icon(icon, size: 16, color: colorScheme.primary),
-        const SizedBox(width: 8),
-        Text('$label: ', style: textTheme.bodySmall),
-        Expanded(
-          child: Text(
-            value,
-            style: textTheme.bodyMedium,
-            textAlign: TextAlign.end,
+    return Padding(
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.md,
+        vertical: AppSpacing.sm,
+      ),
+      child: Row(
+        children: [
+          Icon(
+            icon,
+            size: AppIconSizes.sm,
+            color: colorScheme.onSurfaceVariant,
           ),
-        ),
-      ],
+          const SizedBox(width: AppSpacing.sm),
+          Text(label, style: textTheme.bodySmall),
+          const SizedBox(width: AppSpacing.sm),
+          Expanded(
+            child: Text(
+              value,
+              style: textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w500),
+              textAlign: TextAlign.end,
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

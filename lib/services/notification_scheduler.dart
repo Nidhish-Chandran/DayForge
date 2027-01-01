@@ -71,14 +71,20 @@ class NotificationPlanBuilder {
           }
 
           final id = NotificationIds.forHabitDate(habit.id, targetDay);
+          final title = preferences.hideSensitiveContent
+              ? 'DayForge Habit Reminder'
+              : habit.title;
+          final body = preferences.hideSensitiveContent
+              ? 'You have a scheduled habit waiting.'
+              : habit.targetDurationMinutes != null &&
+                      habit.targetDurationMinutes! > 0
+                  ? 'Scheduled habit • ${DateFormatting.formatDuration(habit.targetDurationMinutes)}'
+                  : 'Time for your scheduled habit.';
           specsById[id] = ScheduledNotificationSpec(
             id: id,
             channelId: NotificationIds.habitChannelId,
-            title: habit.title,
-            body: habit.targetDurationMinutes != null &&
-                    habit.targetDurationMinutes! > 0
-                ? 'Scheduled habit • ${DateFormatting.formatDuration(habit.targetDurationMinutes)}'
-                : 'Time for your scheduled habit.',
+            title: title,
+            body: body,
             scheduledAt: fireAt,
             payload: 'habit:${habit.id}:$iso',
           );
@@ -108,11 +114,17 @@ class NotificationPlanBuilder {
         final timingLabel = offsetMinutes == 0
             ? 'Due now'
             : 'Due in ${DateFormatting.formatMinutesCompact(offsetMinutes)}';
+        final title = preferences.hideSensitiveContent
+            ? 'DayForge Task Reminder'
+            : task.title;
+        final body = preferences.hideSensitiveContent
+            ? 'You have an upcoming task deadline.'
+            : '$timingLabel • ${task.priority.label} priority';
         specsById[id] = ScheduledNotificationSpec(
           id: id,
           channelId: NotificationIds.taskChannelId,
-          title: task.title,
-          body: '$timingLabel • ${task.priority.label} priority',
+          title: title,
+          body: body,
           scheduledAt: fireAt,
           payload: 'task:${task.id}',
         );

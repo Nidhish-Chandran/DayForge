@@ -2,12 +2,11 @@ import 'package:material_ui/material_ui.dart';
 
 import '../models/analytics_models.dart';
 import '../models/dashboard_summary.dart';
+import '../theme/app_theme.dart';
 
 /// 12-month calendar-style activity heatmap with month navigation and
-/// tap-to-inspect daily details.
-///
-/// Clearly distinguishes days with no scheduled activity from past days that
-/// had scheduled habits left incomplete.
+/// tap-to-inspect daily details. Uses DayForge semantic colors to distinguish
+/// unscheduled days from scheduled-but-incomplete days.
 class ActivityHeatmapCard extends StatefulWidget {
   const ActivityHeatmapCard({
     super.key,
@@ -38,11 +37,14 @@ class _ActivityHeatmapCardState extends State<ActivityHeatmapCard> {
     return DateTime(earliestDay.year, earliestDay.month, 1);
   }
 
-  DateTime get _latestMonth => DateTime(widget.today.year, widget.today.month, 1);
+  DateTime get _latestMonth =>
+      DateTime(widget.today.year, widget.today.month, 1);
 
   void _shiftMonth(int delta) {
-    final candidate = DateTime(_visibleMonth.year, _visibleMonth.month + delta, 1);
-    if (candidate.isBefore(_earliestMonth) || candidate.isAfter(_latestMonth)) {
+    final candidate =
+        DateTime(_visibleMonth.year, _visibleMonth.month + delta, 1);
+    if (candidate.isBefore(_earliestMonth) ||
+        candidate.isAfter(_latestMonth)) {
       return;
     }
     setState(() => _visibleMonth = candidate);
@@ -51,6 +53,7 @@ class _ActivityHeatmapCardState extends State<ActivityHeatmapCard> {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final semantic = context.semanticColors;
     final textTheme = Theme.of(context).textTheme;
 
     final firstDay = DateTime(_visibleMonth.year, _visibleMonth.month, 1);
@@ -71,7 +74,7 @@ class _ActivityHeatmapCardState extends State<ActivityHeatmapCard> {
 
     return Card(
       child: Padding(
-        padding: const EdgeInsets.all(14),
+        padding: AppSpacing.cardPadding,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -107,7 +110,7 @@ class _ActivityHeatmapCardState extends State<ActivityHeatmapCard> {
                 ),
               ],
             ),
-            const SizedBox(height: 10),
+            const SizedBox(height: AppSpacing.sm),
             Row(
               children: [
                 for (final label in const ['M', 'T', 'W', 'T', 'F', 'S', 'S'])
@@ -118,7 +121,7 @@ class _ActivityHeatmapCardState extends State<ActivityHeatmapCard> {
                   ),
               ],
             ),
-            const SizedBox(height: 6),
+            const SizedBox(height: AppSpacing.xxs),
             GridView.builder(
               shrinkWrap: true,
               physics: const NeverScrollableScrollPhysics(),
@@ -150,6 +153,7 @@ class _ActivityHeatmapCardState extends State<ActivityHeatmapCard> {
 
                 final (fill, border, textColor) = _cellStyle(
                   scheme: scheme,
+                  semantic: semantic,
                   activity: activity,
                   isSelected: isSelected,
                   isFuture: isFuture,
@@ -176,6 +180,7 @@ class _ActivityHeatmapCardState extends State<ActivityHeatmapCard> {
                           color: textColor,
                           fontWeight:
                               isSelected ? FontWeight.w700 : FontWeight.w500,
+                          fontFeatures: const [FontFeature.tabularFigures()],
                         ),
                       ),
                     ),
@@ -183,19 +188,19 @@ class _ActivityHeatmapCardState extends State<ActivityHeatmapCard> {
                 );
               },
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: AppSpacing.sm),
             Wrap(
-              spacing: 10,
-              runSpacing: 6,
+              spacing: AppSpacing.sm,
+              runSpacing: AppSpacing.xxs,
               children: [
                 _LegendBox(
                   color: scheme.surfaceContainerLow,
-                  border: scheme.outlineVariant,
+                  border: semantic.borderSubtle,
                   label: 'No activity',
                 ),
                 _LegendBox(
-                  color: scheme.error.withValues(alpha: 0.16),
-                  border: scheme.error.withValues(alpha: 0.45),
+                  color: semantic.errorContainer,
+                  border: semantic.error.withValues(alpha: 0.4),
                   label: 'Incomplete',
                 ),
                 _LegendBox(
@@ -206,21 +211,18 @@ class _ActivityHeatmapCardState extends State<ActivityHeatmapCard> {
                   color: scheme.primary.withValues(alpha: 0.55),
                   label: 'Medium',
                 ),
-                _LegendBox(
-                  color: scheme.primary,
-                  label: 'High',
-                ),
+                _LegendBox(color: scheme.primary, label: 'High'),
               ],
             ),
             if (selectedActivity != null) ...[
-              const SizedBox(height: 12),
-              Divider(color: scheme.outlineVariant),
-              const SizedBox(height: 10),
+              const SizedBox(height: AppSpacing.sm),
+              const Divider(),
+              const SizedBox(height: AppSpacing.xs),
               Text(
                 DateFormatting.formatShortDate(selectedActivity.date),
                 style: textTheme.titleSmall,
               ),
-              const SizedBox(height: 4),
+              const SizedBox(height: AppSpacing.xxs),
               if (!selectedActivity.hasScheduledActivity &&
                   selectedActivity.completedTasks == 0)
                 Text(
@@ -229,8 +231,8 @@ class _ActivityHeatmapCardState extends State<ActivityHeatmapCard> {
                 )
               else
                 Wrap(
-                  spacing: 12,
-                  runSpacing: 4,
+                  spacing: AppSpacing.sm,
+                  runSpacing: AppSpacing.xxs,
                   children: [
                     Text(
                       'Completed habits: ${selectedActivity.completedHabits}',
@@ -259,6 +261,7 @@ class _ActivityHeatmapCardState extends State<ActivityHeatmapCard> {
 
   (Color, Color, Color) _cellStyle({
     required ColorScheme scheme,
+    required DayForgeSemanticColors semantic,
     required HeatmapDayActivity? activity,
     required bool isSelected,
     required bool isFuture,
@@ -274,9 +277,9 @@ class _ActivityHeatmapCardState extends State<ActivityHeatmapCard> {
     if (activity.intensityLevel > 0) {
       final alpha = switch (activity.intensityLevel) {
         1 => 0.25,
-        2 => 0.45,
-        3 => 0.72,
-        _ => 0.95,
+        2 => 0.48,
+        3 => 0.74,
+        _ => 0.96,
       };
       return (
         scheme.primary.withValues(alpha: alpha),
@@ -287,15 +290,15 @@ class _ActivityHeatmapCardState extends State<ActivityHeatmapCard> {
 
     if (activity.hasScheduledButIncomplete) {
       return (
-        scheme.error.withValues(alpha: 0.16),
-        isSelected ? scheme.onSurface : scheme.error.withValues(alpha: 0.45),
-        scheme.error,
+        semantic.errorContainer,
+        isSelected ? scheme.onSurface : semantic.error.withValues(alpha: 0.4),
+        semantic.error,
       );
     }
 
     return (
       scheme.surfaceContainerLow,
-      isSelected ? scheme.primary : scheme.outlineVariant,
+      isSelected ? scheme.primary : semantic.borderSubtle,
       scheme.onSurfaceVariant,
     );
   }
@@ -322,11 +325,11 @@ class _LegendBox extends StatelessWidget {
           height: 10,
           decoration: BoxDecoration(
             color: color,
-            borderRadius: BorderRadius.circular(2),
+            borderRadius: BorderRadius.circular(3),
             border: border != null ? Border.all(color: border!) : null,
           ),
         ),
-        const SizedBox(width: 4),
+        const SizedBox(width: AppSpacing.xxs),
         Text(label, style: Theme.of(context).textTheme.labelSmall),
       ],
     );

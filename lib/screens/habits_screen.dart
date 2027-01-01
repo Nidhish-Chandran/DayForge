@@ -3,17 +3,21 @@ import 'package:material_ui/material_ui.dart';
 
 import '../models/dashboard_summary.dart';
 import '../models/habit_models.dart';
+import '../providers/analytics_provider.dart';
 import '../providers/dashboard_provider.dart';
 import '../providers/habit_providers.dart';
+import '../theme/app_theme.dart';
+import '../widgets/app_pill.dart';
 import '../widgets/empty_state_view.dart';
+import '../widgets/grouped_card.dart';
 import '../widgets/habit_card.dart';
 import '../widgets/habit_completion_sheet.dart';
 import '../widgets/section_header.dart';
 import 'habit_detail_screen.dart';
 import 'habit_form_screen.dart';
 
-/// Complete Habits screen featuring today's scheduled occurrences, progress,
-/// duration tracking, filter tabs (All/Active/Paused/Archived), and Add Habit.
+/// Redesigned Habits screen with compact daily progress, grouped occurrence
+/// list, semantic status indicators, filter bar, and clean empty states.
 class HabitsScreen extends ConsumerWidget {
   const HabitsScreen({super.key});
 
@@ -24,101 +28,148 @@ class HabitsScreen extends ConsumerWidget {
 
     final today = ref.watch(currentDateProvider);
     final activeFilter = ref.watch(habitFilterProvider);
+    final overview =
+        ref.watch(habitOverviewProvider).value ?? HabitOverview.empty;
     final todayHabitsAsync = ref.watch(todayScheduledHabitsProvider);
     final filteredHabitsAsync = ref.watch(filteredHabitsProvider);
+    final analytics = ref.watch(insightsSnapshotProvider).value;
 
     final todayHabits = todayHabitsAsync.value ?? const <ScheduledHabitEntry>[];
     final filteredHabits =
         filteredHabitsAsync.value ?? const <ScheduledHabitEntry>[];
+    final streaksByHabitId = <int, int>{
+      if (analytics != null)
+        for (final item in analytics.habitSummary.habitBreakdown)
+          item.habitId: item.currentStreak,
+    };
 
     return Scaffold(
       appBar: AppBar(title: const Text('Habits')),
       floatingActionButton: FloatingActionButton.extended(
-        onPressed: () {
-          Navigator.of(context).push(
-            MaterialPageRoute<void>(builder: (_) => const HabitFormScreen()),
-          );
-        },
+        onPressed: () => _openForm(context),
         icon: const Icon(Icons.add_rounded),
         label: const Text('Add habit'),
       ),
       body: SafeArea(
         child: ListView(
-          padding: const EdgeInsets.fromLTRB(16, 4, 16, 92),
+          padding: const EdgeInsets.fromLTRB(
+            AppSpacing.md,
+            AppSpacing.xxs,
+            AppSpacing.md,
+            96,
+          ),
           children: [
             Text(
               DateFormatting.formatHeaderDate(today),
               style: Theme.of(context).textTheme.bodySmall,
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: AppSpacing.sm),
+
+            // Compact daily progress summary
+            _HabitsProgressCard(
+              overview: overview,
+              bestCurrentStreak:
+                  analytics?.habitSummary.bestCurrentStreak ?? 0,
+              bestEverStreak: analytics?.habitSummary.bestEverStreak ?? 0,
+            ),
+            const SizedBox(height: AppSpacing.xl),
+
+            // Today's scheduled habits
             const SectionHeader(title: "Today's scheduled habits"),
-            const SizedBox(height: 8),
+            const SizedBox(height: AppSpacing.xs),
             if (todayHabitsAsync.isLoading && todayHabits.isEmpty)
               const Padding(
-                padding: EdgeInsets.all(16),
+                padding: EdgeInsets.all(AppSpacing.lg),
                 child: Center(child: CircularProgressIndicator()),
               )
             else if (todayHabits.isEmpty)
-              const EmptyStateView(
+              EmptyStateView(
                 icon: Icons.repeat_rounded,
                 title: 'No habits scheduled today',
                 description:
-                    'Add a recurring habit with a daily, weekday, weekend, or '
-                    'custom schedule. Each scheduled date gets its own '
+                    'Create a recurring habit with a daily, weekday, weekend, '
+                    'or custom schedule. Each scheduled date tracks its own '
                     'completion record automatically.',
+                actionLabel: 'Create first habit',
+                onAction: () => _openForm(context),
               )
-            else ...[
-              for (final entry in todayHabits) ...[
-                HabitCard(
-                  entry: entry,
-                  showCompletionControl: true,
-                  onTap: () => _openDetail(context, entry.habit.id),
-                  onStatusTap: () => _openCompletionSheet(
-                    context,
-                    ref,
-                    entry,
-                    today,
-                  ),
-                ),
-                const SizedBox(height: 10),
-              ],
-            ],
-            const SizedBox(height: 20),
+            else
+              GroupedCard(
+                children: [
+                  for (final entry in todayHabits)
+                    HabitCard(
+                      entry: entry,
+                      showCompletionControl: true,
+                      embedded: true,
+                      currentStreak: streaksByHabitId[entry.habit.id],
+                      onTap: () => _openDetail(context, entry.habit.id),
+                      onStatusTap: () => _openCompletionSheet(
+                        context,
+                        ref,
+                        entry,
+                        today,
+                      ),
+                    ),
+                ],
+              ),
+            const SizedBox(height: AppSpacing.xl),
+
+            // Library & filter bar
             const SectionHeader(title: 'All habits'),
-            const SizedBox(height: 10),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                for (final filter in HabitFilter.values)
-                  ChoiceChip(
-                    label: Text(filter.label),
-                    selected: activeFilter == filter,
-                    onSelected: (_) =>
-                        ref.read(habitFilterProvider.notifier).select(filter),
-                  ),
-              ],
+            const SizedBox(height: AppSpacing.xs),
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                children: [
+                  for (final filter in HabitFilter.values) ...[
+                    ChoiceChip(
+                      label: Text(filter.label),
+                      selected: activeFilter == filter,
+                      onSelected: (_) =>
+                          ref.read(habitFilterProvider.notifier).select(filter),
+                    ),
+                    const SizedBox(width: AppSpacing.xs),
+                  ],
+                ],
+              ),
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: AppSpacing.sm),
             if (filteredHabits.isEmpty)
               EmptyStateView(
                 icon: _emptyFilterIcon(activeFilter),
                 title: _emptyFilterTitle(activeFilter),
                 description: _emptyFilterDescription(activeFilter),
+                actionLabel: activeFilter == HabitFilter.all
+                    ? 'New habit'
+                    : null,
+                onAction: activeFilter == HabitFilter.all
+                    ? () => _openForm(context)
+                    : null,
               )
-            else ...[
-              for (final entry in filteredHabits) ...[
-                HabitCard(
-                  entry: entry,
-                  showCompletionControl: false,
-                  onTap: () => _openDetail(context, entry.habit.id),
-                ),
-                const SizedBox(height: 10),
-              ],
-            ],
+            else
+              GroupedCard(
+                children: [
+                  for (final entry in filteredHabits)
+                    HabitCard(
+                      entry: entry,
+                      showCompletionControl: false,
+                      embedded: true,
+                      currentStreak: entry.habit.isArchived
+                          ? null
+                          : streaksByHabitId[entry.habit.id],
+                      onTap: () => _openDetail(context, entry.habit.id),
+                    ),
+                ],
+              ),
           ],
         ),
       ),
+    );
+  }
+
+  void _openForm(BuildContext context) {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(builder: (_) => const HabitFormScreen()),
     );
   }
 
@@ -184,5 +235,113 @@ class HabitsScreen extends ConsumerWidget {
         'Archived habits are hidden from schedules while preserving full '
             'completion history.',
     };
+  }
+}
+
+class _HabitsProgressCard extends StatelessWidget {
+  const _HabitsProgressCard({
+    required this.overview,
+    required this.bestCurrentStreak,
+    required this.bestEverStreak,
+  });
+
+  final HabitOverview overview;
+  final int bestCurrentStreak;
+  final int bestEverStreak;
+
+  @override
+  Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+    final semantic = context.semanticColors;
+    final textTheme = Theme.of(context).textTheme;
+
+    final hasScheduled = overview.scheduledToday > 0;
+    final ratio = hasScheduled
+        ? (overview.completedToday / overview.scheduledToday).clamp(0.0, 1.0)
+        : 0.0;
+    final allDone =
+        hasScheduled && overview.completedToday >= overview.scheduledToday;
+
+    final summaryParts = <String>[];
+    if (!hasScheduled) {
+      summaryParts.add(
+        overview.activeHabits == 0
+            ? 'No active habits yet'
+            : 'Rest day — nothing scheduled',
+      );
+    } else {
+      summaryParts.add(
+        '${overview.completedToday} of ${overview.scheduledToday} completed',
+      );
+      if (overview.partialToday > 0) {
+        summaryParts.add('${overview.partialToday} partial');
+      }
+    }
+    if (overview.pausedHabits > 0) {
+      summaryParts.add('${overview.pausedHabits} paused');
+    }
+
+    return Card(
+      child: Padding(
+        padding: AppSpacing.cardPadding,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('Today\'s progress', style: textTheme.labelMedium),
+                      const SizedBox(height: 2),
+                      Text(
+                        hasScheduled
+                            ? '${overview.completedToday}/${overview.scheduledToday}'
+                            : '—',
+                        style: textTheme.headlineSmall?.copyWith(
+                          color: allDone
+                              ? semantic.success
+                              : colorScheme.onSurface,
+                          fontFeatures: const [FontFeature.tabularFigures()],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                if (bestCurrentStreak > 0)
+                  AppPill(
+                    label: '${bestCurrentStreak}d streak',
+                    icon: Icons.local_fire_department_rounded,
+                    foreground: colorScheme.primary,
+                    background: colorScheme.primaryContainer,
+                  )
+                else if (bestEverStreak > 0)
+                  AppPill.neutral(
+                    context: context,
+                    label: 'Best ${bestEverStreak}d',
+                    icon: Icons.emoji_events_outlined,
+                  ),
+              ],
+            ),
+            if (hasScheduled) ...[
+              const SizedBox(height: AppSpacing.sm),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(AppRadii.pill),
+                child: LinearProgressIndicator(
+                  value: ratio,
+                  minHeight: 6,
+                  valueColor: AlwaysStoppedAnimation<Color>(
+                    allDone ? semantic.success : colorScheme.primary,
+                  ),
+                ),
+              ),
+            ],
+            const SizedBox(height: AppSpacing.xs),
+            Text(summaryParts.join(' • '), style: textTheme.bodySmall),
+          ],
+        ),
+      ),
+    );
   }
 }

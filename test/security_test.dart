@@ -15,6 +15,7 @@ import 'package:dayforge/models/habit_models.dart';
 import 'package:dayforge/models/security_models.dart';
 import 'package:dayforge/models/task_models.dart';
 import 'package:dayforge/providers/security_provider.dart';
+import 'package:dayforge/providers/services_provider.dart';
 import 'package:dayforge/repositories/focus_repository.dart';
 import 'package:dayforge/repositories/habit_repository.dart';
 import 'package:dayforge/repositories/settings_repository.dart';
@@ -546,5 +547,117 @@ void main() {
         }
       },
     );
+  });
+
+  group('Auto-lock file picker suspension & security status consistency', () {
+    test(
+      'suspends auto-lock during bounded picker window, resumes afterwards, '
+      'and still locks on prolonged backgrounding or after error',
+      () async {
+        final store = InMemorySecureKeyValueStore();
+        final container = ProviderContainer(
+          overrides: [
+            secureStorageServiceProvider.overrideWithValue(store),
+            pinServiceProvider.overrideWithValue(createTestPinService(store)),
+            biometricServiceProvider.overrideWithValue(
+              _FakeBiometricAuthenticator(
+                availability: const BiometricAvailability(
+                  isDeviceSupported: false,
+                  canCheckBiometrics: false,
+                  enrolledBiometrics: [],
+                ),
+                authResult: false,
+              ),
+            ),
+          ],
+        );
+        addTearDown(container.dispose);
+
+        final controller = container.read(appLockControllerProvider.notifier);
+        await controller.initialize();
+        await controller.enablePin('2468');
+        expect(container.read(appLockControllerProvider).isLocked, isFalse);
+
+        final t0 = DateTime(2026, 12, 23, 10, 0, 0);
+
+        // 1. Inside active picker window (30s <= 2m): does NOT lock on resume.
+        await controller.runWithFilePickerSuspension(
+          () async {
+            controller.onAppBackgrounded(nowOverride: t0);
+            controller.onAppResumed(
+              nowOverride: t0.add(const Duration(seconds: 30)),
+            );
+            expect(container.read(appLockControllerProvider).isLocked, isFalse);
+          },
+          nowOverride: t0,
+        );
+        expect(controller.isExternalFilePickerActive, isFalse);
+
+        // 2. Normal background after picker finishes: DOES lock immediately.
+        controller.onAppBackgrounded(nowOverride: t0.add(const Duration(minutes: 1)));
+        controller.onAppResumed(nowOverride: t0.add(const Duration(minutes: 1, seconds: 1)));
+        expect(container.read(appLockControllerProvider).isLocked, isTrue);
+
+        // Unlock again and verify exception inside picker restores auto-lock.
+        await controller.unlockWithPin('2468');
+        expect(container.read(appLockControllerProvider).isLocked, isFalse);
+        await expectLater(
+          controller.runWithFilePickerSuspension(
+            () async => throw StateError('Picker cancelled/failed'),
+            nowOverride: t0,
+          ),
+          throwsStateError,
+        );
+        expect(controller.isExternalFilePickerActive, isFalse);
+        controller.onAppBackgrounded(nowOverride: t0);
+        controller.onAppResumed(nowOverride: t0.add(const Duration(seconds: 1)));
+        expect(container.read(appLockControllerProvider).isLocked, isTrue);
+
+        // 3. Prolonged background (> 2m) while picker active STILL locks!
+        await controller.unlockWithPin('2468');
+        await controller.runWithFilePickerSuspension(
+          () async {
+            controller.onAppBackgrounded(nowOverride: t0);
+            controller.onAppResumed(
+              nowOverride: t0.add(const Duration(minutes: 3)),
+            );
+            expect(container.read(appLockControllerProvider).isLocked, isTrue);
+          },
+          nowOverride: t0,
+        );
+      },
+    );
+
+    test('securityCapabilitiesProvider never reports stale Scaffolded label', () async {
+      final store = InMemorySecureKeyValueStore();
+      final container = ProviderContainer(
+        overrides: [
+          secureStorageServiceProvider.overrideWithValue(store),
+          pinServiceProvider.overrideWithValue(createTestPinService(store)),
+          databaseEncryptionStatusProvider.overrideWith(
+            (ref) async => const SqlCipherEncryptionService(
+              cipherVersion: '4.21.0 community',
+            ),
+          ),
+          biometricServiceProvider.overrideWithValue(
+            _FakeBiometricAuthenticator(
+              availability: const BiometricAvailability(
+                isDeviceSupported: false,
+                canCheckBiometrics: false,
+                enrolledBiometrics: [],
+              ),
+              authResult: false,
+            ),
+          ),
+        ],
+      );
+      addTearDown(container.dispose);
+
+      await container.read(appLockControllerProvider.notifier).initialize();
+      final caps = container.read(securityCapabilitiesProvider);
+      expect(caps.any((c) => c.state.label == 'Scaffolded'), isFalse);
+      final bio = caps.firstWhere((c) => c.title == 'Biometric authentication');
+      expect(bio.state.label, 'Ready');
+    });
   });
 }

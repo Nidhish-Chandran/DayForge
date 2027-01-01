@@ -4,7 +4,8 @@
 /// actually implemented and verified.
 enum SecurityCapabilityState {
   active(label: 'Active'),
-  ready(label: 'Scaffolded'),
+  ready(label: 'Ready'),
+  unavailable(label: 'Unavailable'),
   planned(label: 'Planned');
 
   const SecurityCapabilityState({required this.label});

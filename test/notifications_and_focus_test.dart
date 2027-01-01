@@ -14,6 +14,7 @@ import 'package:dayforge/providers/focus_providers.dart';
 import 'package:dayforge/providers/services_provider.dart';
 import 'package:dayforge/repositories/focus_repository.dart';
 import 'package:dayforge/repositories/habit_repository.dart';
+import 'package:dayforge/repositories/settings_repository.dart';
 import 'package:dayforge/repositories/task_repository.dart';
 import 'package:dayforge/screens/focus_timer_screen.dart';
 import 'package:dayforge/services/analytics_engine.dart';
@@ -461,6 +462,75 @@ void main() {
     await tester.pump(const Duration(milliseconds: 50));
     await tester.runAsync(db.close);
   });
+
+  test(
+    'hideSensitiveContent replaces habit and task titles/bodies with generic '
+    'text while preserving schedules and persists in SettingsRepository',
+    () async {
+      final db = AppDatabase(NativeDatabase.memory());
+      addTearDown(db.close);
+      final settingsRepo = SettingsRepository(db);
+
+      expect(
+        (await settingsRepo.readNotificationPreferences())
+            .hideSensitiveContent,
+        isFalse,
+      );
+
+      final privacyPrefs = const NotificationPreferences(
+        hideSensitiveContent: true,
+        defaultTaskReminderMinutes: 30,
+      );
+      await settingsRepo.saveNotificationPreferences(privacyPrefs);
+      final reloaded = await settingsRepo.readNotificationPreferences();
+      expect(reloaded.hideSensitiveContent, isTrue);
+
+      final now = DateTime(2026, 12, 22, 9, 0);
+      final plan = NotificationPlanBuilder.buildDesiredPlan(
+        now: now,
+        preferences: reloaded,
+        habits: [
+          _habit(
+            id: 7,
+            title: 'Private Therapy Journal',
+            scheduleType: HabitScheduleType.daily,
+            startDate: '2026-12-22',
+            reminderHour: 20,
+            reminderMinute: 0,
+          ),
+        ],
+        occurrences: const [],
+        pausesByHabit: const {},
+        tasks: [
+          _task(
+            id: 9,
+            title: 'Confidential Tax Filing',
+            deadline: DateTime(2026, 12, 22, 18, 0),
+            status: TaskStatus.pending,
+          ),
+        ],
+        horizonDays: 1,
+      );
+
+      expect(plan.length, 2);
+      final taskSpec = plan.firstWhere((s) => s.id == NotificationIds.forTask(9));
+      final habitSpec = plan.firstWhere(
+        (s) => s.id == NotificationIds.forHabitDate(7, DateTime(2026, 12, 22)),
+      );
+
+      expect(taskSpec.title, 'DayForge Task Reminder');
+      expect(taskSpec.body, 'You have an upcoming task deadline.');
+      expect(taskSpec.scheduledAt, DateTime(2026, 12, 22, 17, 30));
+      expect(taskSpec.payload, 'task:9');
+      expect(taskSpec.title.contains('Confidential'), isFalse);
+
+      expect(habitSpec.title, 'DayForge Habit Reminder');
+      expect(habitSpec.body, 'You have a scheduled habit waiting.');
+      expect(habitSpec.scheduledAt, DateTime(2026, 12, 22, 20, 0));
+      expect(habitSpec.payload, 'habit:7:2026-12-22');
+      expect(habitSpec.title.contains('Therapy'), isFalse);
+    },
+  );
 }
 
 HabitDefinition _habit({

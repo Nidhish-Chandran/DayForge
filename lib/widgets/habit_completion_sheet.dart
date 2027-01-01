@@ -2,6 +2,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../models/dashboard_summary.dart';
 import '../models/habit_models.dart';
+import '../theme/app_theme.dart';
+import 'inline_banner.dart';
 
 /// Result returned from [showHabitCompletionSheet].
 class HabitCompletionUpdate {
@@ -66,7 +68,11 @@ class _HabitCompletionSheetContentState
   @override
   void initState() {
     super.initState();
-    _status = widget.existing?.status ?? HabitOccurrenceStatus.completed;
+    final existingStatus = widget.existing?.status;
+    _status = (existingStatus == null ||
+            existingStatus == HabitOccurrenceStatus.pending)
+        ? HabitOccurrenceStatus.completed
+        : existingStatus;
     final initialMinutes = widget.existing?.actualDurationMinutes;
     _minutesController = TextEditingController(
       text: initialMinutes != null ? '$initialMinutes' : '',
@@ -88,7 +94,9 @@ class _HabitCompletionSheetContentState
     final rawMinutes = _minutesController.text.trim();
     if (_status == HabitOccurrenceStatus.partial) {
       if (rawMinutes.isEmpty) {
-        setState(() => _errorText = 'Enter actual minutes for partial progress.');
+        setState(
+          () => _errorText = 'Enter actual minutes for partial progress.',
+        );
         return;
       }
       final parsed = int.tryParse(rawMinutes);
@@ -127,7 +135,6 @@ class _HabitCompletionSheetContentState
   @override
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
-    final colorScheme = Theme.of(context).colorScheme;
     final statuses = [
       HabitOccurrenceStatus.completed,
       HabitOccurrenceStatus.partial,
@@ -139,25 +146,30 @@ class _HabitCompletionSheetContentState
     final bottomInset = MediaQuery.of(context).viewInsets.bottom;
 
     return Padding(
-      padding: EdgeInsets.fromLTRB(20, 4, 20, 20 + bottomInset),
+      padding: EdgeInsets.fromLTRB(
+        AppSpacing.lg,
+        AppSpacing.xxs,
+        AppSpacing.lg,
+        AppSpacing.lg + bottomInset,
+      ),
       child: SingleChildScrollView(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(widget.habit.title, style: textTheme.titleMedium),
+            Text(widget.habit.title, style: textTheme.titleLarge),
             const SizedBox(height: 2),
             Text(
               '${DateFormatting.formatShortDate(widget.date)} • '
               '${DateFormatting.formatDuration(widget.habit.targetDurationMinutes)}',
               style: textTheme.bodySmall,
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: AppSpacing.md),
             Text('Status', style: textTheme.labelLarge),
-            const SizedBox(height: 8),
+            const SizedBox(height: AppSpacing.xs),
             Wrap(
-              spacing: 8,
-              runSpacing: 8,
+              spacing: AppSpacing.xs,
+              runSpacing: AppSpacing.xs,
               children: [
                 for (final status in statuses)
                   ChoiceChip(
@@ -174,7 +186,7 @@ class _HabitCompletionSheetContentState
             ),
             if (_status == HabitOccurrenceStatus.partial ||
                 _status == HabitOccurrenceStatus.completed) ...[
-              const SizedBox(height: 16),
+              const SizedBox(height: AppSpacing.md),
               TextField(
                 controller: _minutesController,
                 keyboardType: TextInputType.number,
@@ -186,7 +198,6 @@ class _HabitCompletionSheetContentState
                       ? 'Target: ${widget.habit.targetDurationMinutes} min'
                       : 'e.g. 15',
                   errorText: _errorText,
-                  border: const OutlineInputBorder(),
                 ),
                 onChanged: (_) {
                   if (_errorText != null) {
@@ -195,26 +206,26 @@ class _HabitCompletionSheetContentState
                 },
               ),
               if (_status == HabitOccurrenceStatus.partial) ...[
-                const SizedBox(height: 6),
-                Text(
-                  'Partial completion tracks real effort separately and does '
-                  'not count as a full completion for streaks.',
-                  style: textTheme.bodySmall?.copyWith(
-                    color: colorScheme.onSurfaceVariant,
-                  ),
+                const SizedBox(height: AppSpacing.xs),
+                const InlineBanner(
+                  message:
+                      'Partial completion tracks real effort separately and '
+                      'does not count as a full completion for streaks.',
+                  tone: InlineBannerTone.warning,
+                  icon: Icons.timelapse_rounded,
                 ),
               ],
             ],
-            const SizedBox(height: 14),
+            const SizedBox(height: AppSpacing.sm),
             TextField(
               controller: _notesController,
               maxLines: 2,
               decoration: const InputDecoration(
                 labelText: 'Note (optional)',
-                border: OutlineInputBorder(),
+                hintText: 'Add a quick reflection',
               ),
             ),
-            const SizedBox(height: 18),
+            const SizedBox(height: AppSpacing.lg),
             SizedBox(
               width: double.infinity,
               child: FilledButton(

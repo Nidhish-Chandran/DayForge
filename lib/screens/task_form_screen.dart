@@ -6,8 +6,13 @@ import '../models/notification_models.dart';
 import '../models/task_models.dart';
 import '../providers/dashboard_provider.dart';
 import '../providers/task_providers.dart';
+import '../theme/app_theme.dart';
+import '../widgets/grouped_card.dart';
+import '../widgets/inline_banner.dart';
+import '../widgets/section_header.dart';
 
-/// Full-screen Add / Edit Task form with validation and optional subtasks.
+/// Redesigned Add / Edit Task form with grouped sections, token-based
+/// validation feedback, and lifecycle-safe category creation dialog.
 class TaskFormScreen extends ConsumerStatefulWidget {
   const TaskFormScreen({
     super.key,
@@ -128,39 +133,10 @@ class _TaskFormScreenState extends ConsumerState<TaskFormScreen> {
   }
 
   Future<void> _addCategoryDialog() async {
-    final controller = TextEditingController();
     final name = await showDialog<String>(
       context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('New task category'),
-        content: TextField(
-          controller: controller,
-          autofocus: true,
-          maxLength: 40,
-          decoration: const InputDecoration(
-            labelText: 'Category name',
-            hintText: 'e.g. Work, Errands, Personal',
-            border: OutlineInputBorder(),
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () {
-              final value = controller.text.trim();
-              if (value.isNotEmpty) {
-                Navigator.of(context).pop(value);
-              }
-            },
-            child: const Text('Add'),
-          ),
-        ],
-      ),
+      builder: (_) => const _NewTaskCategoryDialog(),
     );
-    controller.dispose();
     if (name == null || name.isEmpty) return;
 
     final created = await ref.read(taskControllerProvider).createCategory(name);
@@ -229,11 +205,9 @@ class _TaskFormScreenState extends ConsumerState<TaskFormScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final categoriesAsync = ref.watch(taskCategoriesProvider);
-    final categories = categoriesAsync.value ?? const <TaskCategoryItem>[];
+    final categories =
+        ref.watch(taskCategoriesProvider).value ?? const <TaskCategoryItem>[];
     final today = ref.watch(currentDateProvider);
-    final colorScheme = Theme.of(context).colorScheme;
-    final textTheme = Theme.of(context).textTheme;
 
     if (!widget.isEditing &&
         widget.initialDate == null &&
@@ -253,27 +227,22 @@ class _TaskFormScreenState extends ConsumerState<TaskFormScreen> {
         child: Form(
           key: _formKey,
           child: ListView(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.md,
+              AppSpacing.xs,
+              AppSpacing.md,
+              AppSpacing.xxl,
+            ),
             children: [
               if (_errorBanner != null) ...[
-                Container(
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    color: colorScheme.error.withValues(alpha: 0.14),
-                    borderRadius: BorderRadius.circular(10),
-                    border: Border.all(
-                      color: colorScheme.error.withValues(alpha: 0.4),
-                    ),
-                  ),
-                  child: Text(
-                    _errorBanner!,
-                    style: textTheme.bodySmall?.copyWith(
-                      color: colorScheme.error,
-                    ),
-                  ),
+                InlineBanner(
+                  message: _errorBanner!,
+                  tone: InlineBannerTone.error,
                 ),
-                const SizedBox(height: 14),
+                const SizedBox(height: AppSpacing.md),
               ],
+              const SectionHeader(title: 'Details'),
+              const SizedBox(height: AppSpacing.xs),
               TextFormField(
                 controller: _titleController,
                 maxLength: 160,
@@ -281,7 +250,6 @@ class _TaskFormScreenState extends ConsumerState<TaskFormScreen> {
                 decoration: const InputDecoration(
                   labelText: 'Task title *',
                   hintText: 'e.g. Submit electricity meter reading',
-                  border: OutlineInputBorder(),
                 ),
                 validator: (value) {
                   if (value == null || value.trim().isEmpty) {
@@ -290,33 +258,25 @@ class _TaskFormScreenState extends ConsumerState<TaskFormScreen> {
                   return null;
                 },
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: AppSpacing.sm),
               TextFormField(
                 controller: _descriptionController,
                 maxLines: 3,
                 decoration: const InputDecoration(
                   labelText: 'Description (optional)',
                   hintText: 'Add details, links, or notes',
-                  border: OutlineInputBorder(),
                 ),
               ),
-              const SizedBox(height: 20),
-              Row(
-                children: [
-                  Expanded(
-                    child: Text('Category', style: textTheme.titleSmall),
-                  ),
-                  TextButton.icon(
-                    onPressed: _addCategoryDialog,
-                    icon: const Icon(Icons.add_rounded, size: 16),
-                    label: const Text('New category'),
-                  ),
-                ],
+              const SizedBox(height: AppSpacing.lg),
+              SectionHeader(
+                title: 'Category',
+                trailingLabel: 'New category',
+                onTrailingTap: _addCategoryDialog,
               ),
-              const SizedBox(height: 6),
+              const SizedBox(height: AppSpacing.xs),
               Wrap(
-                spacing: 8,
-                runSpacing: 8,
+                spacing: AppSpacing.xs,
+                runSpacing: AppSpacing.xs,
                 children: [
                   ChoiceChip(
                     label: const Text('None'),
@@ -332,91 +292,90 @@ class _TaskFormScreenState extends ConsumerState<TaskFormScreen> {
                     ),
                 ],
               ),
-              const SizedBox(height: 20),
-              Text('Schedule', style: textTheme.titleSmall),
-              const SizedBox(height: 8),
-              Card(
-                child: Column(
-                  children: [
-                    ListTile(
-                      leading: const Icon(Icons.event_rounded),
-                      title: const Text('Assigned date'),
-                      subtitle: Text(
-                        DateFormatting.formatShortDate(_scheduledDate),
-                      ),
-                      trailing: const Icon(
-                        Icons.calendar_today_rounded,
-                        size: 18,
-                      ),
-                      onTap: _pickScheduledDate,
+              const SizedBox(height: AppSpacing.lg),
+              const SectionHeader(title: 'Schedule & deadline'),
+              const SizedBox(height: AppSpacing.xs),
+              GroupedCard(
+                children: [
+                  ListTile(
+                    leading: const Icon(Icons.event_rounded),
+                    title: const Text('Assigned date'),
+                    subtitle: Text(
+                      DateFormatting.formatShortDate(_scheduledDate),
                     ),
-                    const Divider(),
-                    ListTile(
-                      leading: const Icon(Icons.schedule_rounded),
-                      title: const Text('Deadline / time (optional)'),
-                      subtitle: Text(
-                        _deadline != null
-                            ? '${DateFormatting.formatShortDate(_deadline!)}'
-                                  '${_deadline!.hour == 0 && _deadline!.minute == 0 ? '' : ' at ${DateFormatting.formatTimeOfDay(_deadline!.hour, _deadline!.minute)}'}'
-                            : 'No deadline set',
-                      ),
-                      trailing: _deadline != null
-                          ? IconButton(
-                              icon: const Icon(Icons.clear_rounded, size: 18),
-                              tooltip: 'Clear deadline',
-                              onPressed: () => setState(() => _deadline = null),
-                            )
-                          : const Icon(Icons.add_alarm_rounded, size: 18),
-                      onTap: _pickDeadline,
+                    trailing: const Icon(
+                      Icons.calendar_today_rounded,
+                      size: AppIconSizes.sm,
                     ),
-                    if (_deadline != null) ...[
-                      const Divider(),
-                      Padding(
-                        padding: const EdgeInsets.all(14),
-                        child: DropdownButtonFormField<int>(
-                          initialValue: _reminderMinutesBefore ??
-                              TaskReminderTiming.useDefault,
-                          decoration: const InputDecoration(
-                            labelText: 'Deadline reminder',
-                            border: OutlineInputBorder(),
-                            isDense: true,
-                          ),
-                          items: [
-                            const DropdownMenuItem<int>(
-                              value: TaskReminderTiming.useDefault,
-                              child: Text('Use default setting'),
+                    onTap: _pickScheduledDate,
+                  ),
+                  ListTile(
+                    leading: const Icon(Icons.schedule_rounded),
+                    title: const Text('Deadline / time (optional)'),
+                    subtitle: Text(
+                      _deadline != null
+                          ? '${DateFormatting.formatShortDate(_deadline!)}'
+                                '${_deadline!.hour == 0 && _deadline!.minute == 0 ? '' : ' at ${DateFormatting.formatTimeOfDay(_deadline!.hour, _deadline!.minute)}'}'
+                          : 'No deadline set',
+                    ),
+                    trailing: _deadline != null
+                        ? IconButton(
+                            icon: const Icon(
+                              Icons.clear_rounded,
+                              size: AppIconSizes.sm,
                             ),
-                            for (final minutes
-                                in TaskReminderTiming.defaultChoices)
-                              DropdownMenuItem<int>(
-                                value: minutes,
-                                child: Text(
-                                  TaskReminderTiming.labelFor(minutes),
-                                ),
-                              ),
-                          ],
-                          onChanged: (value) {
-                            setState(() {
-                              _reminderMinutesBefore =
-                                  (value == null ||
-                                          value ==
-                                              TaskReminderTiming.useDefault)
-                                      ? null
-                                      : value;
-                            });
-                          },
+                            tooltip: 'Clear deadline',
+                            onPressed: () => setState(() => _deadline = null),
+                          )
+                        : const Icon(
+                            Icons.add_alarm_rounded,
+                            size: AppIconSizes.sm,
+                          ),
+                    onTap: _pickDeadline,
+                  ),
+                  if (_deadline != null)
+                    Padding(
+                      padding: AppSpacing.cardPadding,
+                      child: DropdownButtonFormField<int>(
+                        isExpanded: true,
+                        initialValue: _reminderMinutesBefore ??
+                            TaskReminderTiming.useDefault,
+                        decoration: const InputDecoration(
+                          labelText: 'Deadline reminder',
+                          isDense: true,
                         ),
+                        items: [
+                          const DropdownMenuItem<int>(
+                            value: TaskReminderTiming.useDefault,
+                            child: Text('Use default setting'),
+                          ),
+                          for (final minutes
+                              in TaskReminderTiming.defaultChoices)
+                            DropdownMenuItem<int>(
+                              value: minutes,
+                              child: Text(
+                                TaskReminderTiming.labelFor(minutes),
+                              ),
+                            ),
+                        ],
+                        onChanged: (value) {
+                          setState(() {
+                            _reminderMinutesBefore = (value == null ||
+                                    value == TaskReminderTiming.useDefault)
+                                ? null
+                                : value;
+                          });
+                        },
                       ),
-                    ],
-                  ],
-                ),
+                    ),
+                ],
               ),
-              const SizedBox(height: 20),
-              Text('Priority', style: textTheme.titleSmall),
-              const SizedBox(height: 8),
+              const SizedBox(height: AppSpacing.lg),
+              const SectionHeader(title: 'Priority'),
+              const SizedBox(height: AppSpacing.xs),
               Wrap(
-                spacing: 8,
-                runSpacing: 8,
+                spacing: AppSpacing.xs,
+                runSpacing: AppSpacing.xs,
                 children: [
                   for (final priority in TaskPriority.values)
                     ChoiceChip(
@@ -426,14 +385,15 @@ class _TaskFormScreenState extends ConsumerState<TaskFormScreen> {
                     ),
                 ],
               ),
-              const SizedBox(height: 20),
+              const SizedBox(height: AppSpacing.lg),
+              const SectionHeader(title: 'Estimate & status'),
+              const SizedBox(height: AppSpacing.xs),
               TextFormField(
                 controller: _durationController,
                 keyboardType: TextInputType.number,
                 decoration: const InputDecoration(
                   labelText: 'Estimated duration in minutes (optional)',
                   hintText: 'e.g. 30',
-                  border: OutlineInputBorder(),
                 ),
                 validator: (value) {
                   if (value == null || value.trim().isEmpty) return null;
@@ -444,12 +404,10 @@ class _TaskFormScreenState extends ConsumerState<TaskFormScreen> {
                   return null;
                 },
               ),
-              const SizedBox(height: 20),
-              Text('Status', style: textTheme.titleSmall),
-              const SizedBox(height: 8),
+              const SizedBox(height: AppSpacing.sm),
               Wrap(
-                spacing: 8,
-                runSpacing: 8,
+                spacing: AppSpacing.xs,
+                runSpacing: AppSpacing.xs,
                 children: [
                   for (final status in TaskStatus.values)
                     ChoiceChip(
@@ -459,9 +417,9 @@ class _TaskFormScreenState extends ConsumerState<TaskFormScreen> {
                     ),
                 ],
               ),
-              const SizedBox(height: 20),
-              Text('Subtasks / checklist (optional)', style: textTheme.titleSmall),
-              const SizedBox(height: 8),
+              const SizedBox(height: AppSpacing.lg),
+              const SectionHeader(title: 'Subtasks / checklist (optional)'),
+              const SizedBox(height: AppSpacing.xs),
               Row(
                 children: [
                   Expanded(
@@ -472,11 +430,10 @@ class _TaskFormScreenState extends ConsumerState<TaskFormScreen> {
                       decoration: const InputDecoration(
                         labelText: 'Add subtask',
                         hintText: 'e.g. Gather documents',
-                        border: OutlineInputBorder(),
                       ),
                     ),
                   ),
-                  const SizedBox(width: 8),
+                  const SizedBox(width: AppSpacing.xs),
                   IconButton.filledTonal(
                     onPressed: _addSubtask,
                     icon: const Icon(Icons.add_rounded),
@@ -485,38 +442,34 @@ class _TaskFormScreenState extends ConsumerState<TaskFormScreen> {
                 ],
               ),
               if (_subtasks.isNotEmpty) ...[
-                const SizedBox(height: 10),
-                Card(
-                  child: Column(
-                    children: [
-                      for (var i = 0; i < _subtasks.length; i++) ...[
-                        CheckboxListTile(
-                          value: _subtasks[i].isCompleted,
-                          title: Text(_subtasks[i].title),
-                          controlAffinity: ListTileControlAffinity.leading,
-                          secondary: IconButton(
-                            icon: const Icon(Icons.delete_outline_rounded),
-                            tooltip: 'Remove subtask',
-                            onPressed: () =>
-                                setState(() => _subtasks.removeAt(i)),
-                          ),
-                          onChanged: (checked) {
-                            setState(() {
-                              _subtasks[i] = TaskSubtaskDraft(
-                                id: _subtasks[i].id,
-                                title: _subtasks[i].title,
-                                isCompleted: checked ?? false,
-                              );
-                            });
-                          },
+                const SizedBox(height: AppSpacing.sm),
+                GroupedCard(
+                  children: [
+                    for (var i = 0; i < _subtasks.length; i++)
+                      CheckboxListTile(
+                        value: _subtasks[i].isCompleted,
+                        title: Text(_subtasks[i].title),
+                        controlAffinity: ListTileControlAffinity.leading,
+                        secondary: IconButton(
+                          icon: const Icon(Icons.delete_outline_rounded),
+                          tooltip: 'Remove subtask',
+                          onPressed: () =>
+                              setState(() => _subtasks.removeAt(i)),
                         ),
-                        if (i < _subtasks.length - 1) const Divider(),
-                      ],
-                    ],
-                  ),
+                        onChanged: (checked) {
+                          setState(() {
+                            _subtasks[i] = TaskSubtaskDraft(
+                              id: _subtasks[i].id,
+                              title: _subtasks[i].title,
+                              isCompleted: checked ?? false,
+                            );
+                          });
+                        },
+                      ),
+                  ],
                 ),
               ],
-              const SizedBox(height: 24),
+              const SizedBox(height: AppSpacing.xl),
               FilledButton(
                 onPressed: _saving ? null : _save,
                 child: Text(
@@ -531,6 +484,54 @@ class _TaskFormScreenState extends ConsumerState<TaskFormScreen> {
           ),
         ),
       ),
+    );
+  }
+}
+
+class _NewTaskCategoryDialog extends StatefulWidget {
+  const _NewTaskCategoryDialog();
+
+  @override
+  State<_NewTaskCategoryDialog> createState() => _NewTaskCategoryDialogState();
+}
+
+class _NewTaskCategoryDialogState extends State<_NewTaskCategoryDialog> {
+  final _controller = TextEditingController();
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _submit() {
+    final value = _controller.text.trim();
+    if (value.isNotEmpty) {
+      Navigator.of(context).pop(value);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('New task category'),
+      content: TextField(
+        controller: _controller,
+        autofocus: true,
+        maxLength: 40,
+        onSubmitted: (_) => _submit(),
+        decoration: const InputDecoration(
+          labelText: 'Category name',
+          hintText: 'e.g. Work, Errands, Personal',
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('Cancel'),
+        ),
+        FilledButton(onPressed: _submit, child: const Text('Add')),
+      ],
     );
   }
 }

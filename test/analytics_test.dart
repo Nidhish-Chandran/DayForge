@@ -17,9 +17,10 @@ import 'package:dayforge/services/analytics_engine.dart';
 
 void main() {
   test('empty database produces honest null percentages and empty states', () {
-    final today = DateTime(2026, 12, 22);
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
     final range = AnalyticsDateRange(
-      start: DateTime(2026, 12, 16),
+      start: today.subtract(const Duration(days: 6)),
       end: today,
     );
 
@@ -290,9 +291,10 @@ void main() {
     final habitRepo = HabitRepository(db);
     final taskRepo = TaskRepository(db);
     final analyticsRepo = AnalyticsRepository(db);
-    final today = DateTime(2026, 12, 22);
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
     final range = AnalyticsDateRange(
-      start: DateTime(2026, 12, 16),
+      start: today.subtract(const Duration(days: 6)),
       end: today,
     );
 

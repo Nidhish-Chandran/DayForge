@@ -508,12 +508,26 @@ void main() {
       expect(find.text(filter), findsOneWidget);
     }
 
+    await tester.ensureVisible(find.text('Paused'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Paused'));
     await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.text('No paused habits'),
+      150,
+      scrollable: find.byType(Scrollable).first,
+    );
     expect(find.text('No paused habits'), findsOneWidget);
 
+    await tester.ensureVisible(find.text('Archived'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Archived'));
     await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.text('No archived habits'),
+      150,
+      scrollable: find.byType(Scrollable).first,
+    );
     expect(find.text('No archived habits'), findsOneWidget);
 
     await tester.pumpWidget(const SizedBox.shrink());
